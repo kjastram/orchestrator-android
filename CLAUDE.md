@@ -25,15 +25,22 @@ app/src/main/kotlin/com/orchestrator/app/
 ├── ui/
 │   ├── login/        LoginScreen + LoginViewModel
 │   ├── tasks/        TaskListScreen, TaskEditSheet + ViewModels
+│   ├── finance/      FinanceDashboardScreen, TransactionsScreen + ViewModels
+│   ├── settings/     SettingsScreen + SettingsViewModel
 │   └── theme/        Material3 dynamic color theme
 ├── nav/              AppNavGraph (single-activity Compose Nav)
 ├── data/
 │   ├── api/          ApiService (Retrofit), AuthInterceptor
-│   ├── model/        Task.kt, Category.kt, Login/TaskCreate/TaskUpdate DTOs
-│   ├── repository/   AuthRepository, TaskRepository
-│   └── store/        TokenStore (EncryptedSharedPreferences)
+│   ├── db/           Telemetry database
+│   ├── device/       Battery, location, and step providers
+│   ├── model/        Wire DTOs (Task.kt also holds Login/TaskCreate/TaskUpdate)
+│   ├── repository/   Auth, Category, Finance, Task, Telemetry repositories + StepUploader
+│   └── store/        TokenStore (EncryptedSharedPreferences), StepPrefs, TelemetryPrefs
 ├── di/               Hilt AppModule (Retrofit/OkHttp wiring, BASE_URL)
-└── notification/     TaskAlarmReceiver + NotificationScheduler (AlarmManager)
+├── notification/     TaskAlarmReceiver + NotificationScheduler (AlarmManager)
+├── service/          LocationTrackingService
+├── util/             Location permission and telemetry time helpers
+└── worker/           TelemetryScheduler + TelemetryWorker
 ```
 
 ## Key Tech
@@ -58,11 +65,13 @@ app/src/main/kotlin/com/orchestrator/app/
 | `api/task-categories` (GET/POST), `api/task-categories/{id}` (PATCH/DELETE) | `task_categories.py` |
 | `api/accounts`, `api/accounts/net-worth`, `api/transactions*`, `api/budgets*`, `api/rules*` (finance dashboard) | `accounts.py`, `transactions.py`, `budgets.py`, `rules.py` |
 | `api/plaid/sync` (POST), `api/plaid/sync-status` (GET) | `plaid.py` |
+| `api/device-telemetry`, `api/device-telemetry/batch` (POST) | `device_telemetry.py` |
+| `api/steps` (POST) | `steps.py` |
 
 - `api/tasks/{id}/move` nests a task under a parent (`parent_id`) or promotes it to top-level (`to_top_level=true`). It exists because Gson omits null fields, so `PATCH` cannot clear `parent_id`.
 - `api/plaid/sync-status` returns the backend-persisted last-successful-sync timestamp (shared across web + Android) and a `last_sync_error` flag.
 
-`Task.kt` / `Category.kt` are the wire DTOs — if backend request/response schemas change, update these to match.
+The files in `data/model/` are the wire DTOs — if backend request/response schemas change, update these to match.
 
 ## Releasing
 
