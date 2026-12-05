@@ -65,3 +65,6 @@
 # Telemetry API DTOs live outside data.model
 -keep class com.orchestrator.app.data.repository.DeviceToken* { *; }
 -keep interface com.orchestrator.app.data.repository.TelemetryApi { *; }
+
+# Gson DTO for POST auth/device-session (lives outside data.model)
+-keep class com.orchestrator.app.data.api.DeviceSessionClient$SessionResponse { *; }
