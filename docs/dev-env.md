@@ -31,7 +31,9 @@ All scripts live in `scripts/dev/` and source `scripts/dev/dev.env` (dev values 
 - `scripts/dev/install-debug.sh`: build debug APK (under the Gradle lock) pointed at `http://10.0.2.2:8000/`, `adb install -r`, grant notifications, launch.
 - `scripts/dev/screenshot.sh <name>`: save a PNG and print its path.
 - `scripts/dev/ui-dump.sh [name]`: save a uiautomator XML and print its path.
-- `scripts/dev/e2e.sh`: backend-up, seed, emu-up, install-debug, then every `.maestro/*.yaml`, with a pass/fail summary.
+- `scripts/dev/db-reset.sh`: drop and recreate the dev DB (refuses anything but 127.0.0.1:5433), migrate, restart the backend. Run `seed.sh` after.
+- `scripts/dev/make-suggestion.sh [title]`: create a todo and an open suggestion for it (inserted straight into the dev DB, so quiet hours and the 3-per-day cap don't apply); prints its id.
+- `scripts/dev/e2e.sh [--reset]`: backend-up (or db-reset), seed, emu-up, install-debug (with `--reset` also clears app data), then every top-level `.maestro/*.yaml`, with a pass/fail summary. Run it under `flock ~/.cache/orchestrator-emu.lock`.
 
 Always run Gradle through `flock ~/.cache/orchestrator-gradle.lock ./gradlew ...`. Memory is tight (about 14 GB total, browsers use a lot).
 
@@ -43,11 +45,15 @@ Always run Gradle through `flock ~/.cache/orchestrator-gradle.lock ./gradlew ...
 5. For exact text or element ids, run `scripts/dev/ui-dump.sh` and Read the XML (`text=`, `resource-id=`, `content-desc=`).
 6. Use `adb shell input tap X Y`, `adb shell input text`, `adb logcat -d | tail` for quick poking.
 
-Maestro tip: select by visible text or `id:` (resource-id; the app should set `testTagsAsResourceId` in Compose so test tags are visible). Keep flows short and independent.
+Maestro tips:
+- Select by visible text or `id:` (Compose test tags; `testTagsAsResourceId` is set once on the root NavHost, and on dialogs/popups/bottom sheets since those are separate windows).
+- Flows must be independent. Make data with `runScript: scripts/fixture.js` (env `TITLE`, `DUE_DAYS`, `DUE_TIME`); it first deletes leftover `E2E ...` todos and `E2E`/`Maestro` events. Give anything a flow creates a title starting with `E2E `.
+- Shared steps live in `.maestro/subflows/` (`login.yaml`, `calendar-home.yaml`, `todos-home.yaml`); e2e.sh only runs top-level files.
+- A flow that mentions `make-suggestion.sh` gets a fresh suggestion id as `${SID}` from e2e.sh.
 
 If Maestro breaks on this box, fall back to `ui-dump.sh` plus `adb shell input tap` using bounds from the XML.
 
 ## Gotchas
 - `backend/.venv/bin/alembic` and `uvicorn` have stale shebangs (old repo path). Scripts use `.venv/bin/python -m alembic` and `-m uvicorn`.
 - The default login after a fresh DB: `admin` / `devpass`. DB starts with one category, "To Do".
-- Reset all data: `scripts/dev/backend-down.sh --db && rm -rf ~/.local/share/orchestrator-dev/pg`, then `backend-up.sh`.
+- Reset all data: `scripts/dev/db-reset.sh && scripts/dev/seed.sh` (`backend-down.sh --db` only stops Postgres; it does not reset).

@@ -1,19 +1,19 @@
 # Check a todo, see the undo snackbar, undo it: the todo is open again.
 appId: com.orchestrator.app
 ---
-- launchApp:
-    clearState: false
-- extendedWaitUntil:
-    visible: "Todos"
-    timeout: 20000
-- tapOn: "Todos"
+- runScript:
+    file: scripts/fixture.js
+    env:
+      TITLE: "E2E complete me"
+- runFlow: subflows/todos-home.yaml
 - scrollUntilVisible:
-    element: "Return package"
+    element: "E2E complete me"
     direction: DOWN
     timeout: 15000
-- tapOn: "Complete Return package"
-- assertVisible: "Completed “Return package”"
+- tapOn: "Complete E2E complete me"
+- assertVisible: "Completed “E2E complete me”"
 - tapOn: "Undo"
-- assertVisible: "Return package"
+- assertVisible: "E2E complete me"
 - assertVisible:
-    text: "Complete Return package"
+    text: "Complete E2E complete me"
+- runScript: scripts/fixture.js

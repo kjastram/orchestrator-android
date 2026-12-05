@@ -1,0 +1,29 @@
+# An open suggestion shows as a banner on Calendar and Todos; tapping opens it, X dismisses it.
+# Needs an open suggestion id (e2e.sh makes one):
+#   maestro test -e SID=$(scripts/dev/make-suggestion.sh "E2E banner suggestion") .maestro/suggestion-banner.yaml
+appId: com.orchestrator.app
+---
+- runFlow: subflows/calendar-home.yaml
+- extendedWaitUntil:
+    visible:
+      id: "suggestion_banner"
+    timeout: 15000
+- assertVisible: "E2E banner suggestion"
+- tapOn: "Todos"
+- assertVisible:
+    id: "suggestion_banner"
+- tapOn:
+    id: "suggestion_banner"
+- extendedWaitUntil:
+    visible: "Suggested for you"
+    timeout: 15000
+- pressKey: back
+- tapOn:
+    id: "suggestion_banner_dismiss"
+- extendedWaitUntil:
+    notVisible:
+      id: "suggestion_banner"
+    timeout: 5000
+- tapOn: "Calendar"
+- assertNotVisible:
+    id: "suggestion_banner"

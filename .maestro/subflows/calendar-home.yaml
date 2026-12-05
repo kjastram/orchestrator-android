@@ -1,0 +1,9 @@
+# Sub-flow: signed in, on the Calendar tab.
+appId: com.orchestrator.app
+---
+- runFlow: login.yaml
+- tapOn: "Calendar"
+- extendedWaitUntil:
+    visible:
+      id: "fab_new_event"
+    timeout: 15000

@@ -1,7 +1,7 @@
 # Switch between Month, Week, 3 days, Day and Agenda; check each one renders seeded data.
 appId: com.orchestrator.app
 ---
-- runFlow: calendar-login.yaml
+- runFlow: subflows/calendar-home.yaml
 - tapOn:
     id: "view_menu"
 - tapOn:

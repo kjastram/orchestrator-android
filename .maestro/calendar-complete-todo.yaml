@@ -1,35 +1,31 @@
-# Complete a seeded todo from the agenda (it may be due today or a nearby day), then reopen it.
+# Complete a todo due today from the calendar agenda, then reopen it.
 appId: com.orchestrator.app
 ---
-- runFlow: calendar-login.yaml
+- runScript:
+    file: scripts/fixture.js
+    env:
+      TITLE: "E2E calendar todo"
+      DUE_DAYS: "0"
+- runFlow: subflows/calendar-home.yaml
 - tapOn:
     id: "view_menu"
 - tapOn:
     id: "view_agenda"
 - tapOn:
     id: "today_button"
-- scrollUntilVisible:
-    element: "Complete Buy groceries"
-    direction: UP
-    timeout: 10000
-    optional: true
-- runFlow:
-    when:
-      notVisible: "Complete Buy groceries"
-    commands:
-      - scrollUntilVisible:
-          element: "Complete Buy groceries"
-          direction: DOWN
-          timeout: 15000
-- tapOn: "Complete Buy groceries"
 - extendedWaitUntil:
-    visible: "Reopen Buy groceries"
+    visible: "Complete E2E calendar todo"
+    timeout: 15000
+- tapOn: "Complete E2E calendar todo"
+- extendedWaitUntil:
+    visible: "Reopen E2E calendar todo"
     timeout: 5000
-- tapOn: "Reopen Buy groceries"
+- tapOn: "Reopen E2E calendar todo"
 - extendedWaitUntil:
-    visible: "Complete Buy groceries"
+    visible: "Complete E2E calendar todo"
     timeout: 5000
 - tapOn:
     id: "view_menu"
 - tapOn:
     id: "view_month"
+- runScript: scripts/fixture.js

@@ -1,9 +1,9 @@
-# Minimal smoke flow: the app starts and shows something. Later agents add real flows.
+# Smoke flow: the app starts and shows the login screen or a main tab.
 appId: com.orchestrator.app
 ---
 - launchApp:
     clearState: false
 - extendedWaitUntil:
-    visible: ".*(Sign in|Log in|Login|Username|Calendar|Todos).*"
+    visible: ".*(Sign in|Calendar|Todos).*"
     timeout: 20000
 - takeScreenshot: smoke

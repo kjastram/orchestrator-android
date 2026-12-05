@@ -1,20 +1,16 @@
 # Open a todo, rename it, set a due date, add a subtask; changes show in the list.
 appId: com.orchestrator.app
 ---
-- launchApp:
-    clearState: false
-- extendedWaitUntil:
-    visible: "Todos"
-    timeout: 20000
-- tapOn: "Todos"
-- extendedWaitUntil:
-    visible: "Send weekly report"
-    timeout: 10000
+- runScript:
+    file: scripts/fixture.js
+    env:
+      TITLE: "E2E weekly report"
+- runFlow: subflows/todos-home.yaml
 - scrollUntilVisible:
-    element: "Send weekly report"
+    element: "E2E weekly report"
     direction: DOWN
     timeout: 15000
-- tapOn: "Send weekly report"
+- tapOn: "E2E weekly report"
 - extendedWaitUntil:
     visible:
       id: "detail_title"
@@ -23,10 +19,10 @@ appId: com.orchestrator.app
 - tapOn:
     point: "92%,15%"
 - eraseText: 40
-- inputText: "Send weekly report v2"
+- inputText: "E2E weekly report v2"
 - tapOn:
     id: "detail_date"
-- tapOn: ".*December 15.*"
+- tapOn: ".*${output.month} 15.*"
 - tapOn: "OK"
 - tapOn:
     id: "detail_subtask_add"
@@ -36,9 +32,9 @@ appId: com.orchestrator.app
 - hideKeyboard
 - takeScreenshot: todos-detail
 - back
-# Dec 15 is in "Later", further down the list.
 - scrollUntilVisible:
-    element: "Send weekly report v2"
+    element: "E2E weekly report v2"
     direction: DOWN
     timeout: 15000
 - assertVisible: "0/1"
+- runScript: scripts/fixture.js

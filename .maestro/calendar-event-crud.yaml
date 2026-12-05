@@ -1,7 +1,8 @@
 # Create an event with the FAB, open it, rename it, then delete it.
 appId: com.orchestrator.app
 ---
-- runFlow: calendar-login.yaml
+- runScript: scripts/fixture.js
+- runFlow: subflows/calendar-home.yaml
 - tapOn:
     id: "view_menu"
 - tapOn:
@@ -13,20 +14,20 @@ appId: com.orchestrator.app
 - assertVisible: "New event"
 - tapOn:
     id: "event_title"
-- inputText: "Maestro planning"
+- inputText: "E2E planning"
 - hideKeyboard
 - tapOn:
     id: "event_save"
 - scrollUntilVisible:
-    element: "Maestro planning"
+    element: "E2E planning"
     direction: DOWN
     timeout: 15000
-- tapOn: "Maestro planning"
+- tapOn: "E2E planning"
 - extendedWaitUntil:
     visible:
       id: "event_detail_title"
     timeout: 10000
-- assertVisible: "Maestro planning"
+- assertVisible: "E2E planning"
 - tapOn:
     id: "event_edit"
 - assertVisible: "Edit event"
@@ -34,12 +35,12 @@ appId: com.orchestrator.app
     id: "event_title_clear"
 - tapOn:
     id: "event_title"
-- inputText: "Maestro review"
+- inputText: "E2E review"
 - hideKeyboard
 - tapOn:
     id: "event_save"
 - extendedWaitUntil:
-    visible: "Maestro review"
+    visible: "E2E review"
     timeout: 10000
 - tapOn:
     id: "event_delete"
@@ -50,8 +51,9 @@ appId: com.orchestrator.app
     visible:
       id: "fab_new_event"
     timeout: 10000
-- assertNotVisible: "Maestro review"
+- assertNotVisible: "E2E review"
 - tapOn:
     id: "view_menu"
 - tapOn:
     id: "view_month"
+- runScript: scripts/fixture.js

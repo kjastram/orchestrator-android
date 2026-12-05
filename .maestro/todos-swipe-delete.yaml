@@ -1,14 +1,14 @@
-# Swipe a todo left to delete, then undo: it comes back and is never deleted on the server.
+# Swipe a todo left to delete, then undo: it comes back, stays (no second delete) and is
+# still on the server after a refresh.
 appId: com.orchestrator.app
 ---
-- launchApp:
-    clearState: false
-- extendedWaitUntil:
-    visible: "Todos"
-    timeout: 20000
-- tapOn: "Todos"
+- runScript:
+    file: scripts/fixture.js
+    env:
+      TITLE: "E2E swipe me"
+- runFlow: subflows/todos-home.yaml
 - scrollUntilVisible:
-    element: "Buy groceries"
+    element: "E2E swipe me"
     direction: DOWN
     timeout: 15000
 # Swipe from the middle of the whole row (not the title text) so it passes the threshold.
@@ -16,21 +16,35 @@ appId: com.orchestrator.app
     from:
       id: "todo_row"
       containsDescendants:
-        - text: "Buy groceries"
+        - text: "E2E swipe me"
     direction: LEFT
     duration: 400
-- assertVisible: "Deleted “Buy groceries”"
+- assertVisible: "Deleted “E2E swipe me”"
 - tapOn: "Undo"
-- assertVisible: "Buy groceries"
-# After the undo window, pull to refresh from the server: it must still be there.
+- assertVisible: "E2E swipe me"
+# A restored row must not come back swiped away (that would delete it again).
+- assertNotVisible: "Deleted “E2E swipe me”"
 - extendedWaitUntil:
-    notVisible: "Deleted “Buy groceries”"
+    notVisible: "Deleted “E2E swipe me”"
     timeout: 10000
+# After the undo window, pull to refresh from the server: it must still be there.
 - swipe:
-    start: "50%,35%"
+    start: "50%,40%"
     end: "50%,85%"
     duration: 600
 - scrollUntilVisible:
-    element: "Buy groceries"
+    element: "E2E swipe me"
     direction: DOWN
     timeout: 15000
+# Swipe it again: the row still works after the undo.
+- swipe:
+    from:
+      id: "todo_row"
+      containsDescendants:
+        - text: "E2E swipe me"
+    direction: LEFT
+    duration: 400
+- assertVisible: "Deleted “E2E swipe me”"
+- tapOn: "Undo"
+- assertVisible: "E2E swipe me"
+- runScript: scripts/fixture.js

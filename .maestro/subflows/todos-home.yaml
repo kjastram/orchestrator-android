@@ -1,0 +1,9 @@
+# Sub-flow: signed in, on the Todos tab.
+appId: com.orchestrator.app
+---
+- runFlow: login.yaml
+- tapOn: "Todos"
+- extendedWaitUntil:
+    visible:
+      id: "todo_fab"
+    timeout: 15000

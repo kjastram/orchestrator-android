@@ -1,0 +1,26 @@
+# Sub-flow: launch the app (restart, keeps data) and sign in as admin/devpass if needed.
+appId: com.orchestrator.app
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: ".*(Sign in|Calendar|Todos).*"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Sign in"
+    commands:
+      - tapOn: "Username"
+      - inputText: "admin"
+      - tapOn: "Password"
+      - inputText: "devpass"
+      - hideKeyboard
+      - tapOn: "Sign in"
+      - extendedWaitUntil:
+          visible: ".*(Calendar|Todos).*"
+          timeout: 20000
+- runFlow:
+    when:
+      visible: "Not now"
+    commands:
+      - tapOn: "Not now"

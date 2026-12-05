@@ -1,9 +1,9 @@
-# Suggestion screen from its deep link: shows the nudge and slot, Schedule accepts it.
-# Needs an open suggestion id: maestro test -e SID=<uuid> .maestro/notify-suggestion-screen.yaml
-# (create one with POST /api/suggestions/batch and the dev suggester token).
+# Suggestion screen from its deep link: shows the nudge and slot, Schedule accepts it and the
+# new event opens. Needs an open suggestion id (e2e.sh makes one):
+#   maestro test -e SID=$(scripts/dev/make-suggestion.sh "E2E suggestion") .maestro/notify-suggestion-screen.yaml
 appId: com.orchestrator.app
 ---
-- runFlow: notify-login.yaml
+- runFlow: subflows/login.yaml
 - openLink: orchestrator://suggestion/${SID}
 - extendedWaitUntil:
     visible: "(Suggested for you|Snoozed suggestion)"
@@ -19,5 +19,11 @@ appId: com.orchestrator.app
 - extendedWaitUntil:
     visible: "Scheduled"
     timeout: 15000
-- assertVisible: "View event"
 - takeScreenshot: notify-suggestion-scheduled
+# The accepted suggestion's event opens like any other calendar event.
+- tapOn: "View event"
+- extendedWaitUntil:
+    visible:
+      id: "event_detail_title"
+    timeout: 15000
+- assertVisible: "E2E suggestion"
