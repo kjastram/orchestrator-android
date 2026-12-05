@@ -90,7 +90,7 @@ class SuggestionViewModel @Inject constructor(
 
     private val times = combine(suggestion, choice) { s, c -> s?.let { resolveTimes(it, c) } }
 
-    private val dayEvents = times.map { it?.first?.let { start -> LocalDate.ofInstant(start, zone) } }
+    private val dayEvents = times.map { it?.first?.let { start -> start.atZone(zone).toLocalDate() } }
         .distinctUntilChanged()
         .flatMapLatest { day -> if (day == null) flowOf(emptyList()) else calendars.eventsWithRefresh(TimeRange.ofDays(day, day)) }
 
@@ -145,7 +145,7 @@ class SuggestionViewModel @Inject constructor(
 
     fun setTime(time: LocalTime) {
         val current = uiState.value.start ?: return
-        val date = LocalDate.ofInstant(current, zone)
+        val date = current.atZone(zone).toLocalDate()
         choice.update { it.copy(start = LocalDateTime.of(date, time).atZone(zone).toInstant()) }
     }
 
@@ -167,7 +167,7 @@ class SuggestionViewModel @Inject constructor(
                 end = if (custom) state.end else null
             ).onSuccess {
                 state.start?.let { st ->
-                    val day = LocalDate.ofInstant(st, zone)
+                    val day = st.atZone(zone).toLocalDate()
                     calendars.refreshEvents(TimeRange.ofDays(day, day))
                 }
             }

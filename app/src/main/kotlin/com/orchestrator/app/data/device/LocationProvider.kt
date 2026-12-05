@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import androidx.annotation.RequiresApi
 import android.os.Build
 import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
@@ -67,6 +68,7 @@ class LocationProvider @Inject constructor(
     }
 
     @Suppress("MissingPermission")
+    @RequiresApi(Build.VERSION_CODES.R)
     private suspend fun getCurrentLocationApi30(lm: LocationManager, provider: String): Location? =
         suspendCancellableCoroutine { cont ->
             val signal = CancellationSignal()

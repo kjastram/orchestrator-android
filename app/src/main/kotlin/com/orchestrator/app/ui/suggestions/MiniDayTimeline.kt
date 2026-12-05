@@ -65,7 +65,7 @@ fun MiniDayTimeline(
 ) {
     val context = LocalContext.current
     val is24 = remember(context) { DateFormat.is24HourFormat(context) }
-    val day = LocalDate.ofInstant(slotStart, zone)
+    val day = slotStart.atZone(zone).toLocalDate()
     val dayStart = day.atStartOfDay(zone).toInstant()
     val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant()
 

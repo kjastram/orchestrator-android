@@ -91,7 +91,7 @@ class NotificationPoster @Inject constructor(@ApplicationContext private val con
 
     private fun eventTimeLabel(e: CalendarEvent, zone: ZoneId): String =
         if (e.allDay) {
-            val start = e.startDate ?: LocalDate.ofInstant(e.start, zone)
+            val start = e.startDate ?: e.start.atZone(zone).toLocalDate()
             val days = e.endDateExclusive?.let { java.time.temporal.ChronoUnit.DAYS.between(start, it) } ?: 1
             "All day · " + DateLabels.friendlyDate(start, LocalDate.now(zone)) +
                 if (days > 1) " ($days days)" else ""
@@ -99,7 +99,7 @@ class NotificationPoster @Inject constructor(@ApplicationContext private val con
             DateUtils.formatDateRange(
                 context, e.start.toEpochMilli(), e.end.toEpochMilli(),
                 DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL or
-                    (if (LocalDate.ofInstant(e.start, zone) != LocalDate.now(zone)) DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY else 0)
+                    (if (e.start.atZone(zone).toLocalDate() != LocalDate.now(zone)) DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY else 0)
             )
         }
 
@@ -179,7 +179,7 @@ class NotificationPoster @Inject constructor(@ApplicationContext private val con
 
     fun slotLabel(start: Instant, end: Instant?, zone: ZoneId = ZoneId.systemDefault()): String {
         val flags = DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL or
-            (if (LocalDate.ofInstant(start, zone) != LocalDate.now(zone)) DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY else 0)
+            (if (start.atZone(zone).toLocalDate() != LocalDate.now(zone)) DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_WEEKDAY else 0)
         return DateUtils.formatDateRange(context, start.toEpochMilli(), (end ?: start).toEpochMilli(), flags)
     }
 

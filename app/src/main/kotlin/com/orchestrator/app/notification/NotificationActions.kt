@@ -126,7 +126,7 @@ class NotificationActions @Inject constructor(
 
     private suspend fun refreshSlotDay(s: Suggestion) {
         val start = s.slotStart ?: return
-        val day = LocalDate.ofInstant(start, ZoneId.systemDefault())
+        val day = start.atZone(ZoneId.systemDefault()).toLocalDate()
         calendars.refreshEvents(TimeRange.ofDays(day, day))
     }
 
