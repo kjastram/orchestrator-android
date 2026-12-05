@@ -80,7 +80,9 @@ class NotificationScheduler @Inject constructor(
 
     private suspend fun doReschedule() {
         val previous = index.read()
-        if (tokenStore.getToken() == null) {
+        // Signed out on purpose: nothing to remind about. An expired session keeps reminding
+        // from the cache until the user signs in again.
+        if (tokenStore.getToken() == null && !tokenStore.isSessionExpired()) {
             previous.scheduled.forEach(::cancelAlarm)
             index.setScheduled(emptySet())
             poster.cancelAll()

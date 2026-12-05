@@ -9,7 +9,7 @@ sealed class ApiError(message: String, cause: Throwable? = null) : Exception(mes
     /** No connection / timeout. Safe to retry later. */
     class Network(cause: Throwable) : ApiError("You're offline", cause)
 
-    /** 401: the session ended; [SessionEvents.loggedOut] has fired. */
+    /** 401: renewal failed or offline during renewal; see [AuthInterceptor]. */
     class Unauthorized : ApiError("Session expired, please sign in again")
 
     /** 409 google_reauth_required: rerun the Google connect script for [accountId]. */

@@ -46,7 +46,7 @@ class NotificationAlarmReceiver : BroadcastReceiver() {
         val itemId = intent.getStringExtra(EXTRA_ITEM_ID) ?: return
         val calendarId = intent.getStringExtra(EXTRA_CALENDAR_ID)
         launchAsync(scope) {
-            if (tokenStore.getToken() == null) return@launchAsync
+            if (tokenStore.getToken() == null && !tokenStore.isSessionExpired()) return@launchAsync
             index.markFired(key, clock.instant())
             poster.ensureChannels()
             val p = prefs.currentNotificationPrefs()

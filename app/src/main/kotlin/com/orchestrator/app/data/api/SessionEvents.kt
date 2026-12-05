@@ -13,8 +13,8 @@ import javax.inject.Singleton
 /**
  * App-wide auth/session signals raised from the network layer.
  *
- * - [loggedOut] fires when the backend answers 401 (token cleared already). The nav graph
- *   listens and returns to Login.
+ * - [loggedOut] fires when the session ended (401 that could not be renewed; token cleared
+ *   already). The nav graph listens and returns to Login. [sessionExpired] fires with it.
  * - [googleReauthRequired] holds Google account ids whose refresh token the backend reported
  *   as dead (`409 {detail: "google_reauth_required", account_id}`). Settings/Calendar show a
  *   banner telling the user to rerun the connect script.
@@ -28,7 +28,17 @@ class SessionEvents @Inject constructor() {
     private val _googleReauthRequired = MutableStateFlow<Set<String>>(emptySet())
     val googleReauthRequired: StateFlow<Set<String>> = _googleReauthRequired.asStateFlow()
 
+    private val _sessionExpired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** The JWT was rejected and could not be renewed (the app posts a sign-in notification). */
+    val sessionExpired: SharedFlow<Unit> = _sessionExpired.asSharedFlow()
+
     fun emitLoggedOut() {
+        _loggedOut.tryEmit(Unit)
+    }
+
+    /** Session expired: also sends the UI to Login ([loggedOut]). */
+    fun emitSessionExpired() {
+        _sessionExpired.tryEmit(Unit)
         _loggedOut.tryEmit(Unit)
     }
 

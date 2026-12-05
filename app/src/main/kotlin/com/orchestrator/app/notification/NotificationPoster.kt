@@ -45,7 +45,9 @@ class NotificationPoster @Inject constructor(@ApplicationContext private val con
                 NotificationChannel(CHANNEL_SUGGESTIONS, "Suggestions", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = "Nudges to schedule todos that are slipping" },
                 NotificationChannel(CHANNEL_SYNC, "Sync", NotificationManager.IMPORTANCE_MIN)
-                    .apply { description = "Shown briefly on older Android versions while syncing" }
+                    .apply { description = "Shown briefly on older Android versions while syncing" },
+                NotificationChannel(CHANNEL_ACCOUNT, "Account", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = "When you need to sign in again" }
             )
         )
         // The v2 channel is gone; remove it so it doesn't linger in system settings.
@@ -181,6 +183,25 @@ class NotificationPoster @Inject constructor(@ApplicationContext private val con
         return DateUtils.formatDateRange(context, start.toEpochMilli(), (end ?: start).toEpochMilli(), flags)
     }
 
+    /** Session expired: one notification that opens the app (Login). */
+    fun postSignInNeeded() {
+        val open = PendingIntent.getActivity(
+            context, SIGN_IN_ID,
+            Intent(context, com.orchestrator.app.MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val b = NotificationCompat.Builder(context, CHANNEL_ACCOUNT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("Sign in to keep your calendar in sync")
+            .setContentText("Reminders keep working from what's on the phone.")
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+        notify(TAG_ACCOUNT, SIGN_IN_ID, b)
+    }
+
+    fun cancelSignInNeeded() = nm.cancel(TAG_ACCOUNT, SIGN_IN_ID)
+
     // ---- Cancelling ----
 
     fun cancel(kind: NotificationKind, itemId: String, calendarId: String? = null) {
@@ -290,6 +311,9 @@ class NotificationPoster @Inject constructor(@ApplicationContext private val con
         const val CHANNEL_TODOS = "todo_reminders"
         const val CHANNEL_SUGGESTIONS = "suggestions"
         const val CHANNEL_SYNC = "sync"
+        const val CHANNEL_ACCOUNT = "account"
+        private const val TAG_ACCOUNT = "account"
+        private const val SIGN_IN_ID = 1
         private const val LEGACY_CHANNEL = "task_reminders"
 
         const val TAG_EVENT = "event"
@@ -297,7 +321,7 @@ class NotificationPoster @Inject constructor(@ApplicationContext private val con
         const val TAG_SUGGESTION = "suggestion"
         const val TAG_SUGGESTION_STATUS = "suggestion_status"
         private const val TAG_SUMMARY = "summary"
-        private val OWN_TAGS = setOf(TAG_EVENT, TAG_TODO, TAG_SUGGESTION, TAG_SUGGESTION_STATUS, TAG_SUMMARY)
+        private val OWN_TAGS = setOf(TAG_EVENT, TAG_TODO, TAG_SUGGESTION, TAG_SUGGESTION_STATUS, TAG_SUMMARY, TAG_ACCOUNT)
 
         private const val GROUP_EVENTS = "com.orchestrator.app.EVENTS"
         private const val GROUP_TODOS = "com.orchestrator.app.TODOS"
