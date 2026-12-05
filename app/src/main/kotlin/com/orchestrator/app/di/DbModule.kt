@@ -42,7 +42,11 @@ object DbModule {
     @Singleton
     fun provideTelemetryDao(db: TelemetryDatabase): TelemetryDao = db.telemetryDao()
 
-    /** Calendar/todo cache + outbox. A cache, so schema bumps may rebuild it. */
+    /**
+     * Calendar/todo cache + outbox. Destructive fallback is only safe while version = 1: the
+     * outbox holds unsent writes, so ANY schema bump (AppDatabase.version) needs a real
+     * Migration added here, or offline edits are lost on update.
+     */
     @Provides
     @Singleton
     fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase =
