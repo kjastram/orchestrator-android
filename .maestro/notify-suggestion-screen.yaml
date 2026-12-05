@@ -1,0 +1,23 @@
+# Suggestion screen from its deep link: shows the nudge and slot, Schedule accepts it.
+# Needs an open suggestion id: maestro test -e SID=<uuid> .maestro/notify-suggestion-screen.yaml
+# (create one with POST /api/suggestions/batch and the dev suggester token).
+appId: com.orchestrator.app
+---
+- runFlow: notify-login.yaml
+- openLink: orchestrator://suggestion/${SID}
+- extendedWaitUntil:
+    visible: "(Suggested for you|Snoozed suggestion)"
+    timeout: 15000
+- assertVisible: "Suggested time"
+- assertVisible: "Schedule"
+- takeScreenshot: notify-suggestion-screen
+- tapOn: "Snooze"
+- assertVisible: "In 15 minutes"
+- assertVisible: "Tomorrow morning"
+- pressKey: back
+- tapOn: "Schedule"
+- extendedWaitUntil:
+    visible: "Scheduled"
+    timeout: 15000
+- assertVisible: "View event"
+- takeScreenshot: notify-suggestion-scheduled
