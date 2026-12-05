@@ -1,0 +1,36 @@
+# Quick add with a parsed date: "… tomorrow" lands in the Tomorrow section with the word stripped.
+appId: com.orchestrator.app
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "Todos"
+    timeout: 20000
+- tapOn: "Todos"
+- extendedWaitUntil:
+    visible:
+      id: "todo_fab"
+    timeout: 10000
+- tapOn:
+    id: "group_due"
+- tapOn:
+    id: "todo_fab"
+- inputText: "Maestro water ferns tomorrow"
+- takeScreenshot: todos-quickadd-typed
+- tapOn:
+    id: "quick_add_submit"
+# Bar stays open for the next one.
+- assertVisible:
+    id: "quick_add_field"
+- inputText: "Maestro pick a date"
+- tapOn:
+    text: "Tomorrow"
+    childOf:
+      id: "quick_add_dates"
+- tapOn:
+    id: "quick_add_submit"
+- tapOn: "Close"
+- assertVisible: "Maestro water ferns"
+- assertVisible: "Maestro pick a date"
+- assertNotVisible: "Maestro water ferns tomorrow"
+- takeScreenshot: todos-quickadd-done

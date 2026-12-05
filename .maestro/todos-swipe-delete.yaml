@@ -1,0 +1,36 @@
+# Swipe a todo left to delete, then undo: it comes back and is never deleted on the server.
+appId: com.orchestrator.app
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "Todos"
+    timeout: 20000
+- tapOn: "Todos"
+- scrollUntilVisible:
+    element: "Buy groceries"
+    direction: DOWN
+    timeout: 15000
+# Swipe from the middle of the whole row (not the title text) so it passes the threshold.
+- swipe:
+    from:
+      id: "todo_row"
+      containsDescendants:
+        - text: "Buy groceries"
+    direction: LEFT
+    duration: 400
+- assertVisible: "Deleted “Buy groceries”"
+- tapOn: "Undo"
+- assertVisible: "Buy groceries"
+# After the undo window, pull to refresh from the server: it must still be there.
+- extendedWaitUntil:
+    notVisible: "Deleted “Buy groceries”"
+    timeout: 10000
+- swipe:
+    start: "50%,35%"
+    end: "50%,85%"
+    duration: 600
+- scrollUntilVisible:
+    element: "Buy groceries"
+    direction: DOWN
+    timeout: 15000
