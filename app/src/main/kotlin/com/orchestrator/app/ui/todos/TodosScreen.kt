@@ -49,7 +49,7 @@ import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -118,7 +118,6 @@ import com.orchestrator.app.ui.components.SkeletonList
 import com.orchestrator.app.ui.components.SwipeAction
 import com.orchestrator.app.ui.components.SwipeableRow
 import com.orchestrator.app.ui.components.TimeChip
-import com.orchestrator.app.ui.components.TopBarStyle
 import com.orchestrator.app.ui.components.rememberHaptics
 import com.orchestrator.app.ui.components.showMessage
 import com.orchestrator.app.ui.components.showUndo
@@ -146,7 +145,7 @@ fun TodosScreen(
     val context = LocalContext.current
     val is24 = remember(context) { DateFormat.is24HourFormat(context) }
     val listState = rememberLazyListState()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var adding by rememberSaveable { mutableStateOf(false) }
 
     BackHandler(enabled = adding) { adding = false }
@@ -213,14 +212,11 @@ fun TodosScreen(
         }
     }
 
-    val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex < 2 } }
-
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AppTopBar(
                 title = "Todos",
-                style = TopBarStyle.Large,
                 onOpenSettings = onOpenSettings,
                 scrollBehavior = scrollBehavior
             )
@@ -232,13 +228,13 @@ fun TodosScreen(
                 enter = fadeIn(Motion.standard()) + slideInVertically(Motion.emphasized()) { it / 2 },
                 exit = fadeOut(Motion.standard(Motion.SHORT_3))
             ) {
-                ExtendedFloatingActionButton(
+                // Same FAB as the Calendar tab.
+                FloatingActionButton(
                     onClick = { haptics.tick(); adding = true },
-                    expanded = fabExpanded,
-                    icon = { Icon(Icons.Filled.Add, null) },
-                    text = { Text("New todo") },
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.testTag("todo_fab")
-                )
+                ) { Icon(Icons.Filled.Add, contentDescription = "New todo") }
             }
         },
         bottomBar = {
@@ -290,7 +286,7 @@ fun TodosScreen(
                                 EmptyState(
                                     icon = Icons.Outlined.TaskAlt,
                                     title = "All clear",
-                                    message = if (state.grouped.completed.isEmpty()) "Nothing to do yet. Tap New todo to add one."
+                                    message = if (state.grouped.completed.isEmpty()) "Nothing to do yet. Tap + to add one."
                                     else "Everything is done. Enjoy the quiet.",
                                     modifier = Modifier.animateItem()
                                 )
