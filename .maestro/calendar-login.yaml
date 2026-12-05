@@ -1,0 +1,31 @@
+# Sub-flow: launch the app, sign in as admin/devpass if needed, land on the Calendar tab.
+appId: com.orchestrator.app
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: ".*(Sign in|Calendar|Todos).*"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Sign in"
+    commands:
+      - tapOn: "Username"
+      - inputText: "admin"
+      - tapOn: "Password"
+      - inputText: "devpass"
+      - hideKeyboard
+      - tapOn: "Sign in"
+      - extendedWaitUntil:
+          visible: ".*(Calendar|Todos).*"
+          timeout: 20000
+- runFlow:
+    when:
+      visible: "Not now"
+    commands:
+      - tapOn: "Not now"
+- tapOn: "Calendar"
+- extendedWaitUntil:
+    visible:
+      id: "fab_new_event"
+    timeout: 15000
