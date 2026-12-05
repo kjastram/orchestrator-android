@@ -23,9 +23,7 @@ if $reset; then
   adb shell pm grant "$APPID" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 fi
 set +e
-SHOTS="$HOME/.cache/orchestrator-dev/shots"
-mkdir -p "$SHOTS"
-cd "$SHOTS"  # takeScreenshot steps write here
+# takeScreenshot output lands in ~/.maestro/tests/<run>/<flow>/takeScreenshot/.
 pass=0; fail=0; failed=()
 for f in "$ROOT"/.maestro/*.yaml; do
   [ -e "$f" ] || continue

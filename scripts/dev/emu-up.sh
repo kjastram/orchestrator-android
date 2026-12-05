@@ -8,8 +8,12 @@ if adb devices | grep -q '^emulator-'; then
   echo "[emu-up] emulator already running"
 else
   echo "[emu-up] starting orch_api35 headless (2048 MB)"
-  setsid nohup emulator -avd orch_api35 -no-window -no-audio -no-boot-anim -no-snapshot-save \
-    -gpu swiftshader_indirect -memory 2048 -netfast >"$ORCH_STATE_DIR/emulator.log" 2>&1 &
+  # Close inherited fds (e.g. a flock lock) so the long-running emulator doesn't hold them.
+  (
+    for fd in /proc/$BASHPID/fd/*; do fd=${fd##*/}; [ "$fd" -gt 2 ] 2>/dev/null && eval "exec $fd>&-"; done
+    exec setsid nohup emulator -avd orch_api35 -no-window -no-audio -no-boot-anim -no-snapshot-save \
+      -gpu swiftshader_indirect -memory 2048 -netfast >"$ORCH_STATE_DIR/emulator.log" 2>&1
+  ) &
   echo $! >"$ORCH_STATE_DIR/emulator.pid"
 fi
 echo "[emu-up] waiting for device"

@@ -15,7 +15,12 @@ if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
   "$HERE/backend-down.sh"
 fi
 echo "[backend-up] starting uvicorn on 127.0.0.1:$ORCH_API_PORT, log $LOG"
-nohup .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port "$ORCH_API_PORT" >"$LOG" 2>&1 &
+# Close inherited fds first: under `flock lockfile script` uvicorn would otherwise keep the lock
+# held after the script ends.
+(
+  for fd in /proc/$BASHPID/fd/*; do fd=${fd##*/}; [ "$fd" -gt 2 ] 2>/dev/null && eval "exec $fd>&-"; done
+  exec nohup .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port "$ORCH_API_PORT" >"$LOG" 2>&1
+) &
 echo $! >"$PIDFILE"
 for _ in $(seq 1 60); do
   if curl -fsS "http://127.0.0.1:$ORCH_API_PORT/" >/dev/null 2>&1; then
