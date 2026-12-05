@@ -8,6 +8,7 @@ import com.orchestrator.app.data.db.OutboxDao
 import com.orchestrator.app.data.db.OutboxOp
 import com.orchestrator.app.data.db.TaskDao
 import com.orchestrator.app.data.db.TaskEntity
+import com.orchestrator.app.data.db.isLocalId
 import com.orchestrator.app.data.model.Task
 import com.orchestrator.app.data.model.TaskChanges
 import com.orchestrator.app.data.model.TaskCreate
@@ -60,9 +61,11 @@ class TaskRepository @Inject constructor(
     /** Messages for writes the server rejected (show as a snackbar). */
     val writeErrors: SharedFlow<String> get() = outbox.errors
 
+    /** Follows a local id to its server id once the create has been sent. */
     fun observeTask(id: String): Flow<Task?> = taskDao.observeAll().map { rows ->
+        val target = if (isLocalId(id) && rows.none { it.id == id }) resolveId(id) else id
         val tree = buildTaskTree(rows)
-        tree.firstOrNull { it.id == id } ?: tree.flatMap { it.subtasks }.firstOrNull { it.id == id }
+        tree.firstOrNull { it.id == target } ?: tree.flatMap { it.subtasks }.firstOrNull { it.id == target }
     }.distinctUntilChanged()
 
     /** Visible tasks with a due date in [from]..[toInclusive] (for the calendar). */
@@ -75,14 +78,20 @@ class TaskRepository @Inject constructor(
     /** Server id for an id that may be a local (offline-created) id. */
     suspend fun resolveId(id: String): String = outbox.resolveId(id)
 
-    /** Pull the full task list and merge it into the cache (keeps unsent local edits). */
-    suspend fun refresh(): Result<Unit> = apiCall { api.getTasks() }.map { dtos ->
-        val server = dtos.flatMap { it.toEntities() }
-        tx.run {
-            val pending = outboxDao.pendingTaskIds().toSet()
-            val plan = TaskSyncLogic.planMerge(taskDao.getAll(), server, pending)
-            if (plan.deleteIds.isNotEmpty()) taskDao.deleteByIds(plan.deleteIds)
-            if (plan.upserts.isNotEmpty()) taskDao.upsert(plan.upserts)
+    /**
+     * Pull the full task list and merge it into the cache (keeps unsent local edits). Holds the
+     * outbox lock from fetch to merge: a flush finishing in between would otherwise let this
+     * older snapshot delete a just-created task or revert a just-sent change.
+     */
+    suspend fun refresh(): Result<Unit> = outbox.locked {
+        apiCall { api.getTasks() }.map { dtos ->
+            val server = dtos.flatMap { it.toEntities() }
+            tx.run {
+                val pending = outboxDao.pendingTaskIds().toSet()
+                val plan = TaskSyncLogic.planMerge(taskDao.getAll(), server, pending)
+                if (plan.deleteIds.isNotEmpty()) taskDao.deleteByIds(plan.deleteIds)
+                if (plan.upserts.isNotEmpty()) taskDao.upsert(plan.upserts)
+            }
         }
     }
 
@@ -95,6 +104,7 @@ class TaskRepository @Inject constructor(
         categoryId: String? = null,
         parentId: String? = null
     ): Task {
+        val parentId = parentId?.let { resolveId(it) }
         val now = clock.instant()
         val localId = LOCAL_ID_PREFIX + UUID.randomUUID()
         val entity = tx.run {
@@ -136,7 +146,8 @@ class TaskRepository @Inject constructor(
         return entity.toDomain()
     }
 
-    suspend fun update(id: String, changes: TaskChanges) {
+    suspend fun update(taskId: String, changes: TaskChanges) {
+        val id = resolveId(taskId)
         val applied = tx.run {
             val current = taskDao.getById(id) ?: return@run false
             taskDao.upsert(listOf(TaskSyncLogic.applyChanges(current, changes, clock.instant())))
@@ -153,7 +164,8 @@ class TaskRepository @Inject constructor(
      * Hides the task (and its subtasks) now and deletes it on the server after [undoWindowMs],
      * so [undoDelete] can still cancel it.
      */
-    suspend fun delete(id: String, undoWindowMs: Long = DEFAULT_UNDO_WINDOW_MS) {
+    suspend fun delete(taskId: String, undoWindowMs: Long = DEFAULT_UNDO_WINDOW_MS) {
+        val id = resolveId(taskId)
         tx.run {
             val current = taskDao.getById(id) ?: return@run
             taskDao.upsert(listOf(current.copy(hidden = true, pendingSync = true)))
@@ -162,22 +174,29 @@ class TaskRepository @Inject constructor(
         flusher.requestFlush()
     }
 
-    /** Cancels a [delete] that has not been sent yet. Returns false if it is too late. */
-    suspend fun undoDelete(id: String): Boolean = tx.run {
-        val ops = outboxDao.getForTask(id)
-        val deleteOp = ops.lastOrNull { it.type == OutboxOp.DELETE } ?: return@run false
-        outboxDao.delete(deleteOp.id)
-        val current = taskDao.getById(id) ?: return@run false
-        taskDao.upsert(listOf(current.copy(hidden = false, pendingSync = ops.size > 1)))
-        true
+    /**
+     * Cancels a [delete] that has not been sent yet. Returns false if it is too late. Takes the
+     * outbox lock so it can't race a flush that is sending the DELETE right now.
+     */
+    suspend fun undoDelete(taskId: String): Boolean = outbox.locked {
+        val id = resolveId(taskId)
+        tx.run {
+            val ops = outboxDao.getForTask(id)
+            val deleteOp = ops.lastOrNull { it.type == OutboxOp.DELETE } ?: return@run false
+            val current = taskDao.getById(id) ?: return@run false
+            outboxDao.delete(deleteOp.id)
+            taskDao.upsert(listOf(current.copy(hidden = false, pendingSync = ops.size > 1)))
+            true
+        }
     }
 
     /**
      * Saves a new order. [orderedIds] are the siblings in their new order (top-level tasks of
      * one category, or subtasks of one parent). [categoryId] also moves them to that category.
      */
-    suspend fun reorder(orderedIds: List<String>, categoryId: String? = null) {
-        if (orderedIds.isEmpty()) return
+    suspend fun reorder(ids: List<String>, categoryId: String? = null) {
+        if (ids.isEmpty()) return
+        val orderedIds = ids.map { resolveId(it) }
         tx.run {
             val rows = orderedIds.mapIndexedNotNull { index, id ->
                 taskDao.getById(id)?.let {
@@ -193,7 +212,9 @@ class TaskRepository @Inject constructor(
     }
 
     /** Nests [id] under [parentId] (a top-level task), or promotes it when [parentId] is null. */
-    suspend fun move(id: String, parentId: String?) {
+    suspend fun move(taskId: String, newParentId: String?) {
+        val id = resolveId(taskId)
+        val parentId = newParentId?.let { resolveId(it) }
         if (id == parentId) return
         tx.run {
             val current = taskDao.getById(id) ?: return@run

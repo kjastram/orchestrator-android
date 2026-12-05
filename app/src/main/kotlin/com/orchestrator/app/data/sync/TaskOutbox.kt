@@ -77,6 +77,12 @@ class TaskOutbox @Inject constructor(
         )
     }
 
+    /**
+     * Runs [block] while no flush is in progress (and none can start). Use it for reads that
+     * must not interleave with a flush, e.g. fetch + merge in a refresh, or undoing a delete.
+     */
+    suspend fun <T> locked(block: suspend () -> T): T = mutex.withLock { block() }
+
     suspend fun flush(): FlushResult = mutex.withLock {
         while (true) {
             val op = outboxDao.getAll().firstOrNull() ?: return FlushResult.Done
@@ -197,6 +203,16 @@ class TaskOutbox @Inject constructor(
                 remaining.forEach { outboxDao.delete(it.id) }
                 val children = taskDao.getChildren(id).map { it.id }
                 taskDao.deleteByIds(children + id)
+            } else if (op.type == OutboxOp.REORDER) {
+                // The payload covers every reordered task, not just the keyed one: clear the
+                // pending flag on each that has nothing else queued.
+                val pending = outboxDao.pendingTaskIds().map { resolveId(it) }.toSet()
+                val items: List<TaskReorderItem> = runCatching<List<TaskReorderItem>> {
+                    gson.fromJson(op.payload, REORDER_TYPE)
+                }.getOrDefault(emptyList())
+                (items.map { resolveId(it.id) } + id).distinct().filter { it !in pending }.forEach { tid ->
+                    taskDao.getById(tid)?.let { taskDao.upsert(listOf(it.copy(pendingSync = false))) }
+                }
             } else if (remaining.isEmpty()) {
                 taskDao.getById(id)?.let { taskDao.upsert(listOf(it.copy(pendingSync = false, hidden = false))) }
             }
