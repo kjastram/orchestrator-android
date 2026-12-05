@@ -37,8 +37,11 @@ object DeepLinks {
         Uri.parse("$EVENT_BASE/${Uri.encode(calendarId)}/${Uri.encode(eventId)}")
     fun suggestion(id: String): Uri = Uri.parse("$SUGGESTION_BASE/${Uri.encode(id)}")
 
-    /** Explicit VIEW intent into [MainActivity] for [uri]. */
+    /**
+     * Explicit VIEW intent into [MainActivity] for [uri]. No FLAG_ACTIVITY_NEW_TASK: with it,
+     * NavController.handleDeepLink restarts the whole task instead of navigating in place.
+     */
     fun intent(context: Context, uri: Uri): Intent =
         Intent(Intent.ACTION_VIEW, uri, context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 }

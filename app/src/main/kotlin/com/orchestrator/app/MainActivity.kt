@@ -46,6 +46,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // NEW_TASK (added by some launchers/PendingIntents) makes handleDeepLink recreate the
+        // task; the activity is already running, so navigate in place.
+        intent.flags = intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv()
         setIntent(intent)
         newIntents.tryEmit(intent)
     }
