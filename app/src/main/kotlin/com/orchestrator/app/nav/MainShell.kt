@@ -130,7 +130,7 @@ fun MainShell(
                     popExitTransition = { Motion.fadeThroughExit }
                 ) {
                     composable<CalendarTab> {
-                        CalendarScreen(onOpenSettings = onOpenSettings, onOpenEvent = onOpenEvent)
+                        CalendarScreen(onOpenSettings = onOpenSettings, onOpenEvent = onOpenEvent, onOpenTodo = onOpenTodo)
                     }
                     composable<TodosTab> {
                         TodosScreen(onOpenSettings = onOpenSettings, onOpenTodo = onOpenTodo)

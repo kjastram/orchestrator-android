@@ -101,7 +101,8 @@ fun AppNavGraph(
             EventDetailScreen(
                 calendarId = route.calendarId,
                 eventId = route.eventId,
-                onBack = { navController.popOrMain() }
+                onBack = { navController.popOrMain() },
+                onOpenTodo = { id -> navController.navigate(TodoRoute(id)) }
             )
         }
 
