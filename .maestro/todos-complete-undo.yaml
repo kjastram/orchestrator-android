@@ -1,0 +1,19 @@
+# Check a todo, see the undo snackbar, undo it: the todo is open again.
+appId: com.orchestrator.app
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "Todos"
+    timeout: 20000
+- tapOn: "Todos"
+- scrollUntilVisible:
+    element: "Return package"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Complete Return package"
+- assertVisible: "Completed “Return package”"
+- tapOn: "Undo"
+- assertVisible: "Return package"
+- assertVisible:
+    text: "Complete Return package"

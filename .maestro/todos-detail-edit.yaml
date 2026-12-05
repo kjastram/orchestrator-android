@@ -1,0 +1,44 @@
+# Open a todo, rename it, set a due date, add a subtask; changes show in the list.
+appId: com.orchestrator.app
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "Todos"
+    timeout: 20000
+- tapOn: "Todos"
+- extendedWaitUntil:
+    visible: "Send weekly report"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Send weekly report"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Send weekly report"
+- extendedWaitUntil:
+    visible:
+      id: "detail_title"
+    timeout: 5000
+# Tap the end of the title so the cursor sits after the last character.
+- tapOn:
+    point: "92%,15%"
+- eraseText: 40
+- inputText: "Send weekly report v2"
+- tapOn:
+    id: "detail_date"
+- tapOn: ".*December 15.*"
+- tapOn: "OK"
+- tapOn:
+    id: "detail_subtask_add"
+- inputText: "Attach charts"
+- pressKey: Enter
+- assertVisible: "Attach charts"
+- hideKeyboard
+- takeScreenshot: todos-detail
+- back
+# Dec 15 is in "Later", further down the list.
+- scrollUntilVisible:
+    element: "Send weekly report v2"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "0/1"
