@@ -25,11 +25,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
@@ -70,6 +72,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orchestrator.app.notification.rememberNotificationAccess
 import com.orchestrator.app.ui.components.AppSnackbarHost
 import com.orchestrator.app.ui.components.AppTimePickerDialog
 import com.orchestrator.app.ui.components.AppTopBar
@@ -287,6 +290,25 @@ fun SettingsScreen(
                     subtitle = "Nudges to schedule todos that are slipping",
                     checked = state.notifications.suggestions,
                     onChange = { haptics.tick(); viewModel.setSuggestions(it) }
+                )
+                val access = rememberNotificationAccess()
+                StatusRow(
+                    icon = Icons.Outlined.Notifications,
+                    title = "Notification permission",
+                    ok = access.notificationsAllowed,
+                    okText = "Allowed",
+                    badText = "Blocked: reminders can't be shown",
+                    action = "Allow",
+                    onAction = access.fixNotifications
+                )
+                StatusRow(
+                    icon = Icons.Outlined.Alarm,
+                    title = "Exact reminder times",
+                    ok = access.exactAlarmsAllowed,
+                    okText = "On: reminders fire on the minute",
+                    badText = "Off: reminders may be a few minutes late",
+                    action = "Allow",
+                    onAction = access.fixExactAlarms
                 )
             }
 

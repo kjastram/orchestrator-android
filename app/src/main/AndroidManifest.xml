@@ -4,7 +4,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Exact reminder alarms: USE_EXACT_ALARM on 13+ (calendar/reminder app), SCHEDULE_EXACT_ALARM before. -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -62,12 +66,22 @@
             </intent-filter>
         </receiver>
 
+        <!-- Notifications: alarm fire, notification buttons, re-plan on boot/update/time changes. -->
         <receiver
-            android:name=".notification.TaskAlarmReceiver"
+            android:name=".notification.NotificationAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".notification.NotificationActionReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".notification.RescheduleReceiver"
             android:exported="false">
             <intent-filter>
-                <action android:name="com.orchestrator.app.ACTION_TASK_REMINDER" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

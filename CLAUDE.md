@@ -53,11 +53,13 @@ app/src/main/kotlin/com/orchestrator/app/
 │   ├── settings/          SettingsScreen + VM (account, Google accounts, calendars, notifications, telemetry, version)
 │   ├── calendar/          CalendarScreen, EventDetailScreen
 │   ├── todos/             TodosScreen, TodoDetailScreen
-│   └── suggestions/       SuggestionScreen
-├── notification/          TaskAlarmReceiver + NotificationScheduler (AlarmManager)
+│   └── suggestions/       SuggestionScreen (+VM, MiniDayTimeline), SuggestionBanner (for calendar/todos screens)
+├── notification/          NotificationPlanner (pure, 48 h plan) -> NotificationScheduler (exact alarms, idempotent
+│                          keys in NotificationIndex), NotificationAlarmReceiver/Poster (channels, rich notifications),
+│                          NotificationActions (+Receiver, +Worker for offline retries), RescheduleReceiver, permission UI
 ├── service/               LocationTrackingService, TelemetryBootReceiver
 ├── util/                  DateTimes (wire date/time parsing), location + telemetry helpers
-└── worker/                Telemetry scheduling and upload
+└── worker/                SyncWorker + SyncScheduler (15 min periodic, expedited on background/boot), telemetry
 ```
 
 ## Data flow

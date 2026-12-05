@@ -11,6 +11,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navDeepLink
 import androidx.navigation.toRoute
+import com.orchestrator.app.notification.NotificationPermissionPrompt
 import com.orchestrator.app.ui.calendar.EventDetailScreen
 import com.orchestrator.app.ui.login.LoginScreen
 import com.orchestrator.app.ui.settings.SettingsScreen
@@ -71,6 +72,7 @@ fun AppNavGraph(
                 onOpenTodo = { id -> navController.navigate(TodoRoute(id)) },
                 onOpenEvent = { cal, ev -> navController.navigate(EventRoute(cal, ev)) }
             )
+            NotificationPermissionPrompt()
         }
 
         composable<SettingsRoute> {
