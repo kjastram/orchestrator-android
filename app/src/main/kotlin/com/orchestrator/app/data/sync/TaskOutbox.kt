@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.lang.reflect.Type
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -217,7 +218,9 @@ class TaskOutbox @Inject constructor(
     private class UnresolvedLocalId(id: String) : IllegalStateException("Unknown local task $id")
 
     private companion object {
-        val REORDER_TYPE = object : TypeToken<List<TaskReorderItem>>() {}.type
+        // Not `object : TypeToken<...>() {}`: R8 full mode strips the anonymous class's generic
+        // signature and Gson then throws at class init (release crash at startup).
+        val REORDER_TYPE: Type = TypeToken.getParameterized(List::class.java, TaskReorderItem::class.java).type
     }
 }
 
