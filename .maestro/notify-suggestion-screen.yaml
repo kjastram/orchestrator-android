@@ -1,5 +1,6 @@
-# Suggestion screen from its deep link: shows the nudge and slot, Schedule accepts it and the
-# new event opens. Needs an open suggestion id (e2e.sh makes one):
+# Suggestion screen from its deep link: shows the nudge and slot, Schedule accepts it, the
+# new event opens, and Back returns to the app's tabs.
+# Needs an open suggestion id (e2e.sh makes one):
 #   maestro test -e SID=$(scripts/dev/make-suggestion.sh "E2E suggestion") .maestro/notify-suggestion-screen.yaml
 appId: com.orchestrator.app
 ---
@@ -27,3 +28,10 @@ appId: com.orchestrator.app
       id: "event_detail_title"
     timeout: 15000
 - assertVisible: "E2E suggestion"
+# Back goes to the suggestion, then to the main tabs (not out of the app).
+- pressKey: back
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "fab_new_event"
+    timeout: 10000

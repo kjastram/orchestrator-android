@@ -38,8 +38,8 @@ object DeepLinks {
     fun suggestion(id: String): Uri = Uri.parse("$SUGGESTION_BASE/${Uri.encode(id)}")
 
     /**
-     * Explicit VIEW intent into [MainActivity] for [uri]. No FLAG_ACTIVITY_NEW_TASK: with it,
-     * NavController.handleDeepLink restarts the whole task instead of navigating in place.
+     * Explicit VIEW intent into [MainActivity] for [uri]. While the app runs, AppNavGraph pushes
+     * the screen on the current stack (onNewIntent); on a cold start the NavHost handles it.
      */
     fun intent(context: Context, uri: Uri): Intent =
         Intent(Intent.ACTION_VIEW, uri, context, MainActivity::class.java)

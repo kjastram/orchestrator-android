@@ -1,6 +1,7 @@
 package com.orchestrator.app.nav
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -8,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -40,8 +42,15 @@ fun AppNavGraph(
     LaunchedEffect(navController) {
         loggedOut.collect { navController.toLogin() }
     }
+    // Deep links while the app runs (notification taps): push the screen on top of the current
+    // stack. handleDeepLink would either restart the task (NEW_TASK) or clear the stack so Back
+    // leaves the app. Ignored on Login: sign in first.
     LaunchedEffect(navController) {
-        newIntents.collect { navController.handleDeepLink(it) }
+        newIntents.collect { intent ->
+            val uri = intent.data ?: return@collect
+            if (navController.currentDestination?.hasRoute(LoginRoute::class) == true) return@collect
+            runCatching { navController.navigate(uri) }
+        }
     }
 
     NavHost(
@@ -94,6 +103,7 @@ fun AppNavGraph(
             enterTransition = { Motion.containerEnter },
             popExitTransition = { Motion.containerExit }
         ) { entry ->
+            DeepLinkBackHandler(navController)
             TodoDetailScreen(
                 taskId = entry.toRoute<TodoRoute>().id,
                 onBack = { navController.popOrMain() }
@@ -106,6 +116,7 @@ fun AppNavGraph(
             popExitTransition = { Motion.containerExit }
         ) { entry ->
             val route = entry.toRoute<EventRoute>()
+            DeepLinkBackHandler(navController)
             EventDetailScreen(
                 calendarId = route.calendarId,
                 eventId = route.eventId,
@@ -119,6 +130,7 @@ fun AppNavGraph(
             enterTransition = { Motion.containerEnter },
             popExitTransition = { Motion.containerExit }
         ) { entry ->
+            DeepLinkBackHandler(navController)
             SuggestionScreen(
                 suggestionId = entry.toRoute<SuggestionRoute>().id,
                 onBack = { navController.popOrMain() },
@@ -134,6 +146,12 @@ private fun NavHostController.toLogin() {
         popUpTo(graph.id) { inclusive = true }
         launchSingleTop = true
     }
+}
+
+/** System Back on a deep-linked screen with nothing under it opens Main instead of leaving. */
+@Composable
+private fun DeepLinkBackHandler(navController: NavHostController) {
+    BackHandler(enabled = navController.previousBackStackEntry == null) { navController.popOrMain() }
 }
 
 /** Back from a deep-linked screen: pop if there is somewhere to go, else open Main. */
