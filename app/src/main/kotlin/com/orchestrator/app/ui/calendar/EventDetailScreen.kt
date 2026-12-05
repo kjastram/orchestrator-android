@@ -208,7 +208,6 @@ fun EventDetailScreen(
 
     val event = state.event
     Scaffold(
-        modifier = Modifier.semantics { testTagsAsResourceId = true },
         topBar = {
             AppTopBar(
                 title = "",
@@ -248,6 +247,7 @@ fun EventDetailScreen(
     if (confirmDelete && event != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
+            // Dialogs are separate windows and don't inherit the root's testTagsAsResourceId.
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             icon = { Icon(Icons.Outlined.DeleteOutline, null) },
             title = { Text(if (event.recurring) "Delete this event?" else "Delete event?") },

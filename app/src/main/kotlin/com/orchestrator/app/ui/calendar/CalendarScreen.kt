@@ -69,6 +69,7 @@ import com.orchestrator.app.ui.components.AppSnackbarHost
 import com.orchestrator.app.ui.components.AppTopBar
 import com.orchestrator.app.ui.components.rememberHaptics
 import com.orchestrator.app.ui.components.showMessage
+import com.orchestrator.app.ui.suggestions.OpenSuggestionBanner
 import com.orchestrator.app.ui.theme.AppTheme
 import com.orchestrator.app.ui.theme.Motion
 import kotlinx.coroutines.delay
@@ -93,6 +94,7 @@ fun CalendarScreen(
     onOpenSettings: () -> Unit,
     onOpenEvent: (calendarId: String, eventId: String) -> Unit,
     onOpenTodo: (String) -> Unit = {},
+    onOpenSuggestion: (String) -> Unit = {},
     viewModel: CalendarViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -148,7 +150,6 @@ fun CalendarScreen(
     }
 
     Scaffold(
-        modifier = Modifier.semantics { testTagsAsResourceId = true },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             AppTopBar(
@@ -177,6 +178,7 @@ fun CalendarScreen(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             CalendarBannerView(state.banner)
+            OpenSuggestionBanner(onOpenSuggestion = onOpenSuggestion)
             PullToRefreshBox(
                 isRefreshing = state.refreshing,
                 onRefresh = viewModel::refresh,
@@ -252,6 +254,7 @@ private fun ViewMenu(
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
+            // Popups are separate windows and don't inherit the root's testTagsAsResourceId.
             modifier = Modifier.semantics { testTagsAsResourceId = true }
         ) {
             CalendarViewMode.entries.forEach { m ->

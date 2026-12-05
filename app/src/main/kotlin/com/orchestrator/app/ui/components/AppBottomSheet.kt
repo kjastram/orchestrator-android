@@ -15,7 +15,10 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -32,7 +35,7 @@ import kotlinx.coroutines.launch
  * }
  * ```
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun AppBottomSheet(
     onDismissRequest: () -> Unit,
@@ -43,7 +46,8 @@ fun AppBottomSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        // The sheet is its own window: it doesn't inherit the root's testTagsAsResourceId.
+        modifier = modifier.semantics { testTagsAsResourceId = true },
         sheetState = sheetState,
         shape = MaterialTheme.shapes.extraLarge.copy(
             bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp),

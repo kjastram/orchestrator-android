@@ -14,7 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -105,8 +104,6 @@ class TodosViewModel @Inject constructor(
             pendingWrites = pending
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodosUiState())
-
-    val writeErrors: SharedFlow<String> get() = repository.writeErrors
 
     fun refresh() {
         viewModelScope.launch {

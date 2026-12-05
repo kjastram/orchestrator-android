@@ -3,7 +3,10 @@ package com.orchestrator.app.nav
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
  * detail) reachable by deep link. [loggedOut] (401 from the backend) sends the user to Login;
  * [newIntents] are deep links delivered while the activity is running.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun AppNavGraph(
     isLoggedIn: Boolean,
@@ -43,7 +47,8 @@ fun AppNavGraph(
     NavHost(
         navController = navController,
         startDestination = if (isLoggedIn) MainRoute else LoginRoute,
-        modifier = modifier,
+        // Expose Compose test tags as resource ids for Maestro/uiautomator, once for every screen.
+        modifier = modifier.semantics { testTagsAsResourceId = true },
         enterTransition = { Motion.sharedAxisXEnter(forward = true) },
         exitTransition = { Motion.sharedAxisXExit(forward = true) },
         popEnterTransition = { Motion.sharedAxisXEnter(forward = false) },
@@ -70,7 +75,8 @@ fun AppNavGraph(
             MainShell(
                 onOpenSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
                 onOpenTodo = { id -> navController.navigate(TodoRoute(id)) },
-                onOpenEvent = { cal, ev -> navController.navigate(EventRoute(cal, ev)) }
+                onOpenEvent = { cal, ev -> navController.navigate(EventRoute(cal, ev)) },
+                onOpenSuggestion = { id -> navController.navigate(SuggestionRoute(id)) }
             )
             NotificationPermissionPrompt()
         }

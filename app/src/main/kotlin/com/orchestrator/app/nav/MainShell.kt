@@ -67,6 +67,7 @@ fun MainShell(
     onOpenSettings: () -> Unit,
     onOpenTodo: (String) -> Unit,
     onOpenEvent: (calendarId: String, eventId: String) -> Unit,
+    onOpenSuggestion: (String) -> Unit,
     viewModel: MainViewModel = hiltViewModel()
 ) {
     val tabNav = rememberNavController()
@@ -130,10 +131,15 @@ fun MainShell(
                     popExitTransition = { Motion.fadeThroughExit }
                 ) {
                     composable<CalendarTab> {
-                        CalendarScreen(onOpenSettings = onOpenSettings, onOpenEvent = onOpenEvent, onOpenTodo = onOpenTodo)
+                        CalendarScreen(
+                            onOpenSettings = onOpenSettings,
+                            onOpenEvent = onOpenEvent,
+                            onOpenTodo = onOpenTodo,
+                            onOpenSuggestion = onOpenSuggestion
+                        )
                     }
                     composable<TodosTab> {
-                        TodosScreen(onOpenSettings = onOpenSettings, onOpenTodo = onOpenTodo)
+                        TodosScreen(onOpenSettings = onOpenSettings, onOpenTodo = onOpenTodo, onOpenSuggestion = onOpenSuggestion)
                     }
                 }
             }
