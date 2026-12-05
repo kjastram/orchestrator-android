@@ -292,7 +292,7 @@ fun TodoAgendaRow(
                     onToggle(!task.isDone)
                 }
                 .semantics {
-                    contentDescription = "Complete ${task.title}"
+                    contentDescription = (if (task.isDone) "Reopen " else "Complete ") + task.title
                     stateDescription = if (task.isDone) "Done" else "Not done"
                 }
                 .testTag("todo_check"),
@@ -339,7 +339,7 @@ fun TodoChip(
                     onToggle(!task.isDone)
                 }
                 .padding(horizontal = 4.dp)
-                .semantics { contentDescription = "Complete ${task.title}" },
+                .semantics { contentDescription = (if (task.isDone) "Reopen " else "Complete ") + task.title },
             contentAlignment = Alignment.Center
         ) { TodoCheck(task.isDone, size = 14.dp, color = tint) }
         StrikeText(

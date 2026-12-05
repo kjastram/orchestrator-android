@@ -234,6 +234,7 @@ private fun TodayButton(today: LocalDate, onClick: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ViewMenu(
     mode: CalendarViewMode,
@@ -248,7 +249,11 @@ private fun ViewMenu(
                 Icon(it.icon(), contentDescription = "View: ${it.label}")
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            modifier = Modifier.semantics { testTagsAsResourceId = true }
+        ) {
             CalendarViewMode.entries.forEach { m ->
                 val selected = m == mode
                 DropdownMenuItem(

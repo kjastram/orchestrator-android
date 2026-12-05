@@ -1,0 +1,21 @@
+# Complete a todo from the month view's day agenda (today), then reopen it.
+appId: com.orchestrator.app
+---
+- runFlow: calendar-login.yaml
+- tapOn:
+    id: "view_menu"
+- tapOn:
+    id: "view_month"
+- tapOn:
+    id: "today_button"
+- extendedWaitUntil:
+    visible: "Complete Fix kitchen faucet"
+    timeout: 10000
+- tapOn: "Complete Fix kitchen faucet"
+- extendedWaitUntil:
+    visible: "Reopen Fix kitchen faucet"
+    timeout: 5000
+- tapOn: "Reopen Fix kitchen faucet"
+- extendedWaitUntil:
+    visible: "Complete Fix kitchen faucet"
+    timeout: 5000

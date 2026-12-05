@@ -1,0 +1,43 @@
+# Switch between Month, Week, 3 days, Day and Agenda; check each one renders seeded data.
+appId: com.orchestrator.app
+---
+- runFlow: calendar-login.yaml
+- tapOn:
+    id: "view_menu"
+- tapOn:
+    id: "view_month"
+- tapOn:
+    id: "today_button"
+- assertVisible:
+    id: "month_pager"
+- assertVisible: "Daily standup"
+- tapOn:
+    id: "view_menu"
+- tapOn:
+    id: "view_week"
+- assertVisible:
+    id: "timeline_pager"
+- tapOn:
+    id: "view_menu"
+- tapOn:
+    id: "view_three_day"
+- assertVisible:
+    id: "timeline_pager"
+- tapOn:
+    id: "view_menu"
+- tapOn:
+    id: "view_day"
+- assertVisible: ".*(Today|event|todo).*"
+- tapOn:
+    id: "view_menu"
+- tapOn:
+    id: "view_agenda"
+- assertVisible:
+    id: "agenda_list"
+- assertVisible: "Today"
+- tapOn:
+    id: "view_menu"
+- tapOn:
+    id: "view_month"
+- assertVisible:
+    id: "month_pager"

@@ -18,11 +18,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Place
@@ -57,6 +59,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -178,7 +182,7 @@ class EventEditorState(
  * Create/edit sheet. [onSave] gets a validated draft; the sheet animates closed first so the
  * optimistic event appears under it.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun EventEditorSheet(
     state: EventEditorState,
@@ -199,7 +203,8 @@ fun EventEditorSheet(
     AppBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        title = null
+        title = null,
+        modifier = Modifier.semantics { testTagsAsResourceId = true }
     ) {
         // Header: cancel / title / save
         Row(
@@ -238,6 +243,14 @@ fun EventEditorSheet(
                 placeholder = { Text("Add title", style = MaterialTheme.typography.headlineSmall) },
                 textStyle = MaterialTheme.typography.headlineSmall,
                 singleLine = true,
+                trailingIcon = if (state.title.isNotEmpty()) {
+                    {
+                        androidx.compose.material3.IconButton(
+                            onClick = { state.title = "" },
+                            modifier = Modifier.testTag("event_title_clear")
+                        ) { Icon(androidx.compose.material.icons.Icons.Outlined.Close, "Clear title") }
+                    }
+                } else null,
                 isError = state.triedSave && state.titleError != null,
                 supportingText = if (state.triedSave && state.titleError != null) {
                     { Text(state.titleError!!) }
@@ -403,13 +416,20 @@ private fun DateTimeLine(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(56.dp)
         )
-        FlowRow(
+        Row(
             Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm, Alignment.End)
+            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            DateChip(date = date, onDateChange = { it?.let(onDate) }, allowClear = false, placeholder = "Date")
+            DateChip(
+                date = date, onDateChange = { it?.let(onDate) }, allowClear = false, placeholder = "Date",
+                modifier = Modifier.weight(1f)
+            )
             AnimatedVisibility(visible = showTime, enter = fadeIn(), exit = fadeOut()) {
-                TimeChip(time = time, onTimeChange = { it?.let(onTime) }, allowClear = false)
+                TimeChip(
+                    time = time, onTimeChange = { it?.let(onTime) }, allowClear = false,
+                    modifier = Modifier.widthIn(min = 116.dp)
+                )
             }
         }
     }

@@ -1,0 +1,57 @@
+# Create an event with the FAB, open it, rename it, then delete it.
+appId: com.orchestrator.app
+---
+- runFlow: calendar-login.yaml
+- tapOn:
+    id: "view_menu"
+- tapOn:
+    id: "view_agenda"
+- tapOn:
+    id: "today_button"
+- tapOn:
+    id: "fab_new_event"
+- assertVisible: "New event"
+- tapOn:
+    id: "event_title"
+- inputText: "Maestro planning"
+- hideKeyboard
+- tapOn:
+    id: "event_save"
+- scrollUntilVisible:
+    element: "Maestro planning"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Maestro planning"
+- extendedWaitUntil:
+    visible:
+      id: "event_detail_title"
+    timeout: 10000
+- assertVisible: "Maestro planning"
+- tapOn:
+    id: "event_edit"
+- assertVisible: "Edit event"
+- tapOn:
+    id: "event_title_clear"
+- tapOn:
+    id: "event_title"
+- inputText: "Maestro review"
+- hideKeyboard
+- tapOn:
+    id: "event_save"
+- extendedWaitUntil:
+    visible: "Maestro review"
+    timeout: 10000
+- tapOn:
+    id: "event_delete"
+- assertVisible: "Delete event?"
+- tapOn:
+    id: "confirm_delete"
+- extendedWaitUntil:
+    visible:
+      id: "fab_new_event"
+    timeout: 10000
+- assertNotVisible: "Maestro review"
+- tapOn:
+    id: "view_menu"
+- tapOn:
+    id: "view_month"

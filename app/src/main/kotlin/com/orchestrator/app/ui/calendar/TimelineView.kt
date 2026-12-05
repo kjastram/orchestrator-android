@@ -178,7 +178,9 @@ private fun TimelinePage(
 ) {
     Column(Modifier.fillMaxSize()) {
         // Day headers
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        if (dates.size == 1) {
+            SingleDayHeader(dates[0], dates[0] == today, data[dates[0]], fmt)
+        } else Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Spacer(Modifier.width(GUTTER))
             dates.forEach { d ->
                 DayHeader(
@@ -201,6 +203,7 @@ private fun TimelinePage(
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(scroll)
+                .padding(top = 8.dp, bottom = 88.dp)
         ) {
             HourGutter(fmt, hourHeight)
             Row(
@@ -232,6 +235,50 @@ private fun TimelinePage(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SingleDayHeader(date: LocalDate, isToday: Boolean, items: DayItems, fmt: CalFormat) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.width(GUTTER - 8.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .defaultMinSize(40.dp, 40.dp)
+                    .clip(CircleShape)
+                    .background(if (isToday) scheme.primary else scheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    date.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (isToday) scheme.onPrimary else scheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 6.dp)
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(
+                date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE", fmt.locale)),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (isToday) scheme.primary else scheme.onSurface
+            )
+            val parts = listOfNotNull(
+                if (isToday) "Today" else null,
+                items.eventCount.takeIf { it > 0 }?.let { "$it event${if (it > 1) "s" else ""}" },
+                items.todos.count { !it.isDone }.takeIf { it > 0 }?.let { "$it todo${if (it > 1) "s" else ""}" }
+            )
+            Text(
+                parts.ifEmpty { listOf("Nothing planned") }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -314,7 +361,6 @@ private fun AllDayArea(
     val todosPerDay = dates.map { data[it].untimedTodos }
     if (spans.isEmpty() && todosPerDay.all { it.isEmpty() }) return
 
-    val lanes = (spans.maxOfOrNull { it.lane } ?: -1) + 1
     // Rows per column: event lanes then that day's untimed todos.
     val entries = ArrayList<AllDayEntry>()
     spans.forEach { s ->
@@ -322,9 +368,19 @@ private fun AllDayArea(
             AllDayBar(s, onClick = { actions.onOpenEvent(s.event) })
         }
     }
+    // First free row per column, so todos sit right under that day's own all-day events.
+    val firstFree = IntArray(dates.size)
+    spans.forEach { s -> for (c in s.startCol until s.startCol + s.span) firstFree[c] = maxOf(firstFree[c], s.lane + 1) }
     todosPerDay.forEachIndexed { col, todos ->
+        val base = firstFree[col]
+        if (compact && todos.size > 1) {
+            entries += AllDayEntry("tc-${dates[col]}", base, col, 1) {
+                TodoCountChip(todos, onClick = { actions.onOpenDay(dates[col]) })
+            }
+            return@forEachIndexed
+        }
         todos.forEachIndexed { i, t ->
-            entries += AllDayEntry("t-${t.id}", lanes + i, col, 1) {
+            entries += AllDayEntry("t-${t.id}", base + i, col, 1) {
                 TodoChip(t, onToggle = { actions.onToggleTodo(t, it) }, onOpen = { actions.onOpenTodo(t) }, modifier = Modifier.fillMaxSize())
             }
         }
@@ -387,6 +443,29 @@ private fun AllDayArea(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TodoCountChip(todos: List<Task>, onClick: () -> Unit) {
+    val open = todos.count { !it.isDone }
+    Row(
+        Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = if (open == 0) 0.45f else 0.9f))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "${todos.size} todos" }
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TodoCheck(done = open == 0, size = 12.dp)
+        Text(
+            " ${todos.size}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            maxLines = 1
+        )
     }
 }
 

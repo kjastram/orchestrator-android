@@ -248,6 +248,7 @@ fun EventDetailScreen(
     if (confirmDelete && event != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
             icon = { Icon(Icons.Outlined.DeleteOutline, null) },
             title = { Text(if (event.recurring) "Delete this event?" else "Delete event?") },
             text = {
@@ -297,12 +298,12 @@ private fun EventDetailBody(event: CalendarEvent, state: EventDetailState, fmt: 
         Row(Modifier.padding(horizontal = spacing.screen, vertical = spacing.sm), verticalAlignment = Alignment.Top) {
             Box(
                 Modifier
-                    .padding(top = 8.dp)
+                    .padding(top = 9.dp, start = 3.dp, end = 3.dp)
                     .size(18.dp)
                     .clip(MaterialTheme.shapes.extraSmall)
                     .background(Color(event.color))
             )
-            Spacer(Modifier.width(spacing.lg))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     event.title.ifBlank { "(No title)" },

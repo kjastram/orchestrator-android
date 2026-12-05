@@ -176,7 +176,7 @@ private fun AgendaDayHeader(date: LocalDate, today: LocalDate, fmt: CalFormat, o
             .fillMaxWidth()
             .background(scheme.surface)
             .clickable(onClick = onClick)
-            .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+            .padding(start = 12.dp, end = 16.dp, top = 10.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.width(44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
