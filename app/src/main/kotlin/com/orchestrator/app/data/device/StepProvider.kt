@@ -8,6 +8,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.TimeoutCancellationException
@@ -37,11 +38,15 @@ class StepProvider @Inject constructor(
         if (!hasActivityRecognitionPermission()) return null
         val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return null
 
+        // The listener must be unregistered on every path. The old code only unregistered on
+        // cancel/timeout, so every successful read leaked a SENSOR_DELAY_FASTEST listener for the
+        // life of the process (kept alive by the location service).
+        var listener: SensorEventListener? = null
         return try {
             withTimeout(TIMEOUT_MS) {
                 suspendCancellableCoroutine { cont ->
                     val delivered = AtomicBoolean(false)
-                    val listener = object : SensorEventListener {
+                    val l = object : SensorEventListener {
                         override fun onSensorChanged(event: SensorEvent) {
                             if (delivered.compareAndSet(false, true) && cont.isActive) {
                                 cont.resume(event.values.firstOrNull()?.toInt())
@@ -50,16 +55,10 @@ class StepProvider @Inject constructor(
 
                         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
                     }
-
-                    cont.invokeOnCancellation {
-                        try {
-                            sm.unregisterListener(listener)
-                        } catch (_: Exception) {
-                        }
-                    }
+                    listener = l
 
                     val registered = sm.registerListener(
-                        listener, sensor, SensorManager.SENSOR_DELAY_FASTEST
+                        l, sensor, SensorManager.SENSOR_DELAY_NORMAL
                     )
                     if (!registered && cont.isActive) {
                         cont.resume(null)
@@ -68,7 +67,21 @@ class StepProvider @Inject constructor(
             }
         } catch (e: TimeoutCancellationException) {
             null
+        } finally {
+            listener?.let {
+                try {
+                    sm.unregisterListener(it)
+                } catch (_: Exception) {
+                }
+            }
         }
+    }
+
+    override fun bootCount(): Int? = try {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+            .takeIf { it >= 0 }
+    } catch (_: Exception) {
+        null
     }
 
     private fun hasActivityRecognitionPermission(): Boolean {

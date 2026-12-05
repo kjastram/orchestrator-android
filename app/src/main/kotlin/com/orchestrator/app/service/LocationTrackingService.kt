@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.orchestrator.app.MainActivity
 import com.orchestrator.app.R
@@ -57,7 +58,17 @@ class LocationTrackingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForegroundCompat()
+        // On Android 12+ a START_STICKY restart after process death counts as a background start,
+        // and on Android 14 a location-type FGS started from the background throws
+        // (ForegroundServiceStartNotAllowedException / SecurityException). Uncaught, that crashed
+        // the whole process. Give up quietly; the worker takes fallback fixes meanwhile.
+        try {
+            startForegroundCompat()
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot enter foreground, stopping", e)
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         // Stop if opt-in was turned off or the background-location grant went away.
         if (!telemetryPrefs.isEnabled() || !hasBackgroundLocationPermission(this)) {
@@ -74,8 +85,10 @@ class LocationTrackingService : Service() {
         sampling = true
         scope.launch {
             while (isActive) {
+                telemetryPrefs.lastServiceCycleMillis = System.currentTimeMillis()
                 val fix = locationProvider.getFix()
-                if (fix != null) {
+                // Skip a repeated last-known fix (same timestamp as the last stored row).
+                if (fix != null && fix.time > telemetryPrefs.lastFixTimeMillis) {
                     dao.insert(
                         TelemetrySample(
                             latitude = fix.latitude,
@@ -84,6 +97,7 @@ class LocationTrackingService : Service() {
                             fixTimestamp = isoFromEpochMillis(fix.time)
                         )
                     )
+                    telemetryPrefs.lastFixTimeMillis = fix.time
                 }
                 delay(UPDATE_INTERVAL_MS)
             }
@@ -131,6 +145,7 @@ class LocationTrackingService : Service() {
     companion object {
         const val CHANNEL_ID = "location_tracking"
         const val CHANNEL_NAME = "Location tracking"
+        private const val TAG = "LocationTrackingService"
         private const val NOTIFICATION_ID = 42
         private const val UPDATE_INTERVAL_MS = 5 * 60_000L
     }

@@ -52,3 +52,13 @@
 
 # Suppress missing annotation-only classes from Google Tink / Error Prone
 -dontwarn com.google.errorprone.annotations.**
+
+# Type-safe navigation routes (kotlinx.serialization)
+-keep class com.orchestrator.app.nav.** { *; }
+-keepclassmembers class * {
+    @kotlinx.serialization.Serializable *;
+}
+
+# Telemetry API DTOs live outside data.model
+-keep class com.orchestrator.app.data.repository.DeviceToken* { *; }
+-keep interface com.orchestrator.app.data.repository.TelemetryApi { *; }

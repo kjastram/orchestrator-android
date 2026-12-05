@@ -1,94 +1,136 @@
 package com.orchestrator.app.nav
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.navigation.NavType
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
-import com.orchestrator.app.data.repository.AuthRepository
+import androidx.navigation.navDeepLink
+import androidx.navigation.toRoute
+import com.orchestrator.app.ui.calendar.EventDetailScreen
 import com.orchestrator.app.ui.login.LoginScreen
 import com.orchestrator.app.ui.settings.SettingsScreen
-import com.orchestrator.app.ui.tasks.TaskEditSheet
+import com.orchestrator.app.ui.suggestions.SuggestionScreen
+import com.orchestrator.app.ui.theme.Motion
+import com.orchestrator.app.ui.todos.TodoDetailScreen
+import kotlinx.coroutines.flow.Flow
 
-sealed class Screen(val route: String) {
-    object Login : Screen("login")
-    object Main : Screen("main")
-    object TaskEdit : Screen("task_edit/{taskId}") {
-        fun go(taskId: String) = "task_edit/$taskId"
-        const val NEW = "new"
-        const val ARG_TASK_ID = "taskId"
-    }
-    object Settings : Screen("settings")
-}
-
+/**
+ * Root graph: Login -> Main (two tabs) plus full-screen routes (Settings, todo/event/suggestion
+ * detail) reachable by deep link. [loggedOut] (401 from the backend) sends the user to Login;
+ * [newIntents] are deep links delivered while the activity is running.
+ */
 @Composable
-fun AppNavGraph(authRepository: AuthRepository) {
-    val navController = rememberNavController()
-    val startDestination = if (authRepository.isLoggedIn()) Screen.Main.route else Screen.Login.route
+fun AppNavGraph(
+    isLoggedIn: Boolean,
+    loggedOut: Flow<Unit>,
+    newIntents: Flow<Intent>,
+    modifier: Modifier = Modifier,
+    navController: NavHostController = rememberNavController()
+) {
+    LaunchedEffect(navController) {
+        loggedOut.collect { navController.toLogin() }
+    }
+    LaunchedEffect(navController) {
+        newIntents.collect { navController.handleDeepLink(it) }
+    }
 
-    // Very subtle cross-fade between destinations. Without an enter transition the
-    // incoming screen's first frame is the bare (white) window background, which
-    // reads as a hard flash; fading it in over the outgoing screen removes that.
     NavHost(
         navController = navController,
-        startDestination = startDestination,
-        enterTransition = { fadeIn(animationSpec = tween(180)) },
-        exitTransition = { fadeOut(animationSpec = tween(140)) },
-        popEnterTransition = { fadeIn(animationSpec = tween(180)) },
-        popExitTransition = { fadeOut(animationSpec = tween(140)) }
+        startDestination = if (isLoggedIn) MainRoute else LoginRoute,
+        modifier = modifier,
+        enterTransition = { Motion.sharedAxisXEnter(forward = true) },
+        exitTransition = { Motion.sharedAxisXExit(forward = true) },
+        popEnterTransition = { Motion.sharedAxisXEnter(forward = false) },
+        popExitTransition = { Motion.sharedAxisXExit(forward = false) }
     ) {
-
-        composable(Screen.Login.route) {
+        composable<LoginRoute>(
+            enterTransition = { Motion.fadeThroughEnter },
+            exitTransition = { Motion.fadeThroughExit }
+        ) {
             LoginScreen(
                 viewModel = hiltViewModel(),
                 onLoginSuccess = {
-                    navController.navigate(Screen.Main.route) {
-                        popUpTo(Screen.Login.route) { inclusive = true }
+                    navController.navigate(MainRoute) {
+                        popUpTo(LoginRoute) { inclusive = true }
                     }
                 }
             )
         }
 
-        composable(Screen.Main.route) {
-            MainScaffold(
-                onEditTask = { task ->
-                    navController.navigate(Screen.TaskEdit.go(task.id))
-                },
-                onLogout = {
-                    navController.navigate(Screen.Login.route) {
-                        popUpTo(Screen.Main.route) { inclusive = true }
-                    }
-                },
-                onOpenSettings = {
-                    navController.navigate(Screen.Settings.route)
-                }
+        composable<MainRoute>(
+            enterTransition = { Motion.fadeThroughEnter },
+            exitTransition = { Motion.fadeThroughExit }
+        ) {
+            MainShell(
+                onOpenSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } },
+                onOpenTodo = { id -> navController.navigate(TodoRoute(id)) },
+                onOpenEvent = { cal, ev -> navController.navigate(EventRoute(cal, ev)) }
             )
         }
 
-        composable(Screen.Settings.route) {
+        composable<SettingsRoute> {
             SettingsScreen(
                 viewModel = hiltViewModel(),
-                onNavigateBack = {
-                    navController.popBackStack()
-                }
+                onNavigateBack = { navController.popBackStack() },
+                onLoggedOut = { navController.toLogin() }
             )
         }
 
-        composable(
-            route = Screen.TaskEdit.route,
-            arguments = listOf(navArgument(Screen.TaskEdit.ARG_TASK_ID) { type = NavType.StringType })
-        ) {
-            TaskEditSheet(
-                viewModel = hiltViewModel(),
-                onDone = {
-                    navController.popBackStack()
-                }
+        composable<TodoRoute>(
+            deepLinks = listOf(navDeepLink<TodoRoute>(basePath = DeepLinks.TODO_BASE)),
+            enterTransition = { Motion.containerEnter },
+            popExitTransition = { Motion.containerExit }
+        ) { entry ->
+            TodoDetailScreen(
+                taskId = entry.toRoute<TodoRoute>().id,
+                onBack = { navController.popOrMain() }
+            )
+        }
+
+        composable<EventRoute>(
+            deepLinks = listOf(navDeepLink<EventRoute>(basePath = DeepLinks.EVENT_BASE)),
+            enterTransition = { Motion.containerEnter },
+            popExitTransition = { Motion.containerExit }
+        ) { entry ->
+            val route = entry.toRoute<EventRoute>()
+            EventDetailScreen(
+                calendarId = route.calendarId,
+                eventId = route.eventId,
+                onBack = { navController.popOrMain() }
+            )
+        }
+
+        composable<SuggestionRoute>(
+            deepLinks = listOf(navDeepLink<SuggestionRoute>(basePath = DeepLinks.SUGGESTION_BASE)),
+            enterTransition = { Motion.containerEnter },
+            popExitTransition = { Motion.containerExit }
+        ) { entry ->
+            SuggestionScreen(
+                suggestionId = entry.toRoute<SuggestionRoute>().id,
+                onBack = { navController.popOrMain() },
+                onOpenTodo = { id -> navController.navigate(TodoRoute(id)) }
             )
         }
     }
 }
+
+private fun NavHostController.toLogin() {
+    if (currentDestination?.route?.contains("LoginRoute") == true) return
+    navigate(LoginRoute) {
+        popUpTo(graph.id) { inclusive = true }
+        launchSingleTop = true
+    }
+}
+
+/** Back from a deep-linked screen: pop if there is somewhere to go, else open Main. */
+private fun NavHostController.popOrMain() {
+    if (!popBackStack()) {
+        navigate(MainRoute) { launchSingleTop = true }
+    }
+}
+

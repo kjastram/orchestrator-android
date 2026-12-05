@@ -1,138 +1,148 @@
 package com.orchestrator.app.data.device
 
-import com.orchestrator.app.data.model.StepsData
-import com.orchestrator.app.data.repository.StepUploader
-import com.orchestrator.app.data.store.StepPrefs
+import com.orchestrator.app.data.repository.StepUploadQueue
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
-private class FakeStepPrefs : StepPrefs {
-    override var stepDay: String = ""
-    override var stepAccumulated: Int = 0
-    override var stepLastSensor: Int = -1
-    override var stepLastUploadHour: String = ""
-}
-
-private class FakeStepReader(private val readings: MutableList<Int?>) : StepReader {
-    override suspend fun readCumulative(): Int? =
-        if (readings.isEmpty()) null else readings.removeAt(0)
-}
-
-private class FakeUploader(var throwOnSend: Boolean = false) : StepUploader {
-    val sent = mutableListOf<StepsData>()
-    override suspend fun sendSteps(body: StepsData) {
-        sent += body
-        if (throwOnSend) throw RuntimeException("boom")
-    }
-}
-
 class DailyStepTrackerTest {
+
+    private fun tracker(
+        prefs: FakeStepPrefs,
+        readings: MutableList<Pair<Int?, Int?>>,
+        uploader: FakeUploader = FakeUploader()
+    ) = DailyStepTracker(FakeStepReader(readings), prefs, StepUploadQueue(prefs, uploader))
 
     @Test
     fun `normal increments accumulate`() = runTest {
         val prefs = FakeStepPrefs()
-        val reader = FakeStepReader(mutableListOf(100, 150, 170))
-        val t = DailyStepTracker(reader, prefs, FakeUploader())
+        val t = tracker(prefs, steps(100, 150, 170))
 
-        // First read establishes baseline (adds 0), subsequent reads add deltas.
-        assertEquals(0, t.update(TODAY))
-        assertEquals(50, t.update(TODAY))
-        assertEquals(70, t.update(TODAY))
-        assertEquals(70, prefs.stepAccumulated)
+        assertEquals(DayTotal(TODAY, 0), t.update(TODAY)) // baseline
+        assertEquals(DayTotal(TODAY, 50), t.update(TODAY))
+        assertEquals(DayTotal(TODAY, 70), t.update(TODAY))
         assertEquals(170, prefs.stepLastSensor)
     }
 
     @Test
-    fun `reboot mid-day adds new reading not negative`() = runTest {
+    fun `reboot mid-day detected by counter going down`() = runTest {
         val prefs = FakeStepPrefs()
-        val reader = FakeStepReader(mutableListOf(100, 500, 30))
-        val t = DailyStepTracker(reader, prefs, FakeUploader())
+        val t = tracker(prefs, steps(100, 500, 30))
 
-        assertEquals(0, t.update(TODAY))    // baseline 100
-        assertEquals(400, t.update(TODAY))  // +400
-        assertEquals(430, t.update(TODAY))  // reboot: sensor 30 < last 500 -> +30
-        assertEquals(30, prefs.stepLastSensor)
+        t.update(TODAY)
+        assertEquals(400, t.update(TODAY)!!.steps)
+        assertEquals(430, t.update(TODAY)!!.steps) // reboot: +30
     }
 
     @Test
-    fun `first read adds zero`() = runTest {
+    fun `reboot detected by boot count even when new count passed the old one`() = runTest {
         val prefs = FakeStepPrefs()
-        val reader = FakeStepReader(mutableListOf(4200))
-        val t = DailyStepTracker(reader, prefs, FakeUploader())
+        // Before reboot: 100 -> 500 (boot 7). After reboot the counter already reached 600.
+        val t = tracker(prefs, mutableListOf(100 to 7, 500 to 7, 600 to 8))
 
-        assertEquals(0, t.update(TODAY))
-        assertEquals(0, prefs.stepAccumulated)
-        assertEquals(4200, prefs.stepLastSensor)
-        assertEquals(TODAY, prefs.stepDay)
+        t.update(TODAY)
+        assertEquals(400, t.update(TODAY)!!.steps)
+        // Old code: 600 >= 500 -> +100. Correct: whole 600 since the reboot.
+        assertEquals(1000, t.update(TODAY)!!.steps)
+        assertEquals(8, prefs.stepBootCount)
     }
 
     @Test
-    fun `null read is a no-op`() = runTest {
+    fun `null read on the same day returns the stored total`() = runTest {
         val prefs = FakeStepPrefs().apply {
-            stepDay = TODAY
-            stepAccumulated = 55
-            stepLastSensor = 900
+            stepDay = TODAY; stepAccumulated = 55; stepLastSensor = 900
         }
-        val reader = FakeStepReader(mutableListOf(null))
-        val t = DailyStepTracker(reader, prefs, FakeUploader())
+        val t = tracker(prefs, steps(null))
 
-        assertEquals(55, t.update(TODAY))
-        assertEquals(55, prefs.stepAccumulated)
+        assertEquals(DayTotal(TODAY, 55), t.update(TODAY))
         assertEquals(900, prefs.stepLastSensor)
-        assertEquals(TODAY, prefs.stepDay)
     }
 
     @Test
-    fun `day rollover resets and flushes old day`() = runTest {
+    fun `null read after midnight does not report yesterday's total as today's`() = runTest {
         val prefs = FakeStepPrefs().apply {
-            stepDay = YESTERDAY
-            stepAccumulated = 8000
-            stepLastSensor = 12000
+            stepDay = YESTERDAY; stepAccumulated = 12000; stepLastSensor = 30000
         }
-        val reader = FakeStepReader(mutableListOf(12500))
-        val uploader = FakeUploader()
-        val t = DailyStepTracker(reader, prefs, uploader)
+        val t = tracker(prefs, steps(null))
 
-        assertEquals(0, t.update(TODAY))
-        assertEquals(0, prefs.stepAccumulated)
-        assertEquals(TODAY, prefs.stepDay)
-        assertEquals(12500, prefs.stepLastSensor)
-
-        assertEquals(1, uploader.sent.size)
-        assertEquals(YESTERDAY, uploader.sent[0].localDate)
-        assertEquals(8000, uploader.sent[0].stepsToday)
+        // Old code returned 12000 here and the worker posted it as TODAY's count.
+        assertNull(t.update(TODAY))
+        assertEquals(YESTERDAY, prefs.stepDay)
     }
 
     @Test
-    fun `rollover still resets when flush throws`() = runTest {
-        val prefs = FakeStepPrefs().apply {
-            stepDay = YESTERDAY
-            stepAccumulated = 3000
-            stepLastSensor = 9000
-        }
-        val reader = FakeStepReader(mutableListOf(9100))
-        val uploader = FakeUploader(throwOnSend = true)
-        val t = DailyStepTracker(reader, prefs, uploader)
-
-        assertEquals(0, t.update(TODAY))
-        assertEquals(0, prefs.stepAccumulated)
-        assertEquals(TODAY, prefs.stepDay)
-        assertEquals(9100, prefs.stepLastSensor)
-        assertTrue(uploader.sent.isNotEmpty())
-    }
-
-    @Test
-    fun `null read on fresh state is null-safe`() = runTest {
+    fun `null read on fresh state returns null and mutates nothing`() = runTest {
         val prefs = FakeStepPrefs()
-        val reader = FakeStepReader(mutableListOf(null))
-        val t = DailyStepTracker(reader, prefs, FakeUploader())
+        val t = tracker(prefs, steps(null))
 
-        // Fresh state: accumulated defaults to 0, and a null read must not throw or mutate.
-        assertEquals(0, t.update(TODAY))
+        assertNull(t.update(TODAY))
         assertEquals("", prefs.stepDay)
         assertEquals(-1, prefs.stepLastSensor)
+    }
+
+    @Test
+    fun `steps between the last tick and the first tick of the next day go to the new day`() =
+        runTest {
+            val prefs = FakeStepPrefs().apply {
+                stepDay = YESTERDAY; stepAccumulated = 8000; stepLastSensor = 12000
+            }
+            val uploader = FakeUploader()
+            val t = tracker(prefs, steps(12500), uploader)
+
+            // Doze gap: 500 steps walked before the first tick of the new day.
+            // Old code threw these 500 away (returned 0).
+            assertEquals(DayTotal(TODAY, 500), t.update(TODAY))
+            assertEquals(TODAY, prefs.stepDay)
+            assertEquals(12500, prefs.stepLastSensor)
+            // Finished day is queued, not uploaded inline.
+            assertEquals(mapOf(YESTERDAY to 8000), StepUploadQueue(prefs, uploader).pending())
+        }
+
+    @Test
+    fun `rollover with reboot in between counts the post-reboot steps on the new day`() = runTest {
+        val prefs = FakeStepPrefs().apply {
+            stepDay = YESTERDAY; stepAccumulated = 8000; stepLastSensor = 12000; stepBootCount = 3
+        }
+        val t = tracker(prefs, mutableListOf(40 to 4))
+
+        assertEquals(DayTotal(TODAY, 40), t.update(TODAY))
+    }
+
+    @Test
+    fun `clock moving back a day keeps counting on the stored day`() = runTest {
+        val prefs = FakeStepPrefs().apply {
+            stepDay = TODAY; stepAccumulated = 5000; stepLastSensor = 20000
+        }
+        val uploader = FakeUploader()
+        val t = tracker(prefs, steps(20300, 20400), uploader)
+
+        // Time zone change west across midnight: device date is now YESTERDAY.
+        assertEquals(DayTotal(TODAY, 5300), t.update(YESTERDAY))
+        assertEquals(TODAY, prefs.stepDay)
+        // Back to TODAY: no reset, no lost steps.
+        assertEquals(DayTotal(TODAY, 5400), t.update(TODAY))
+        assertEquals(emptyMap<String, Int>(), StepUploadQueue(prefs, uploader).pending())
+    }
+
+    @Test
+    fun `failed flush of a finished day is retried until accepted`() = runTest {
+        val prefs = FakeStepPrefs().apply {
+            stepDay = YESTERDAY; stepAccumulated = 3000; stepLastSensor = 9000
+        }
+        val uploader = FakeUploader(failing = true, failCode = 401) // expired JWT
+        val queue = StepUploadQueue(prefs, uploader)
+        val t = DailyStepTracker(FakeStepReader(steps(9100)), prefs, queue)
+
+        t.update(TODAY)
+        queue.flush()
+        assertEquals(mapOf(YESTERDAY to 3000), queue.pending()) // kept, not dropped
+
+        uploader.failing = false
+        queue.flush()
+        assertEquals(emptyMap<String, Int>(), queue.pending())
+        assertEquals(YESTERDAY, uploader.accepted.single().localDate)
+        assertEquals(3000, uploader.accepted.single().stepsToday)
     }
 
     companion object {

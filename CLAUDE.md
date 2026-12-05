@@ -1,84 +1,113 @@
 # Orchestrator Android — Claude Code Context
 
-Native Android **client** for the Orchestrator backend. Kotlin + Jetpack Compose, single-activity.
-No Google services (FCM, Play Services) — targets /e/OS on a Fairphone 5.
+Native Android **client** for the Orchestrator backend: a calendar + todo app (v3). Kotlin +
+Jetpack Compose, single activity, offline-first. No Google services (FCM, Play Services);
+targets /e/OS on a Fairphone 5. Overhaul plan and decisions: `docs/OVERHAUL_PLAN.md`.
 
-- **Repo:** `kjastram/orchestrator-android`, branch: **`master`** (note: backend repo uses `main`)
-- **Backend it talks to:** `https://orchestrator-qn5ab.ondigitalocean.app` (prod only — no local backend needed)
-  - Base URL is hardcoded in `app/src/main/kotlin/com/orchestrator/app/di/AppModule.kt` (`BASE_URL`).
-- **Sibling repo:** the backend + API contract lives in `../orchestrator/` — see the workspace `../CLAUDE.md` for the cross-repo contract.
+- **Repo:** `kjastram/orchestrator-android`, branch **`master`** (the backend repo uses `main`)
+- **Backend:** `https://orchestrator-qn5ab.ondigitalocean.app` (prod). Google Calendar access
+  goes through the backend; the app never talks to Google.
+- **API contract (source of truth):** `../orchestrator/docs/calendar-todos-api.md`.
 
-## Build & Run
+## Build & run
 
 ```bash
-./gradlew assembleDebug                 # debug APK → app/build/outputs/apk/debug/app-debug.apk
-adb install app/build/outputs/apk/debug/app-debug.apk
+flock ~/.cache/orchestrator-gradle.lock ./gradlew assembleDebug testDebugUnitTest
 ```
 
-- Android Studio Ladybug+, Android SDK 26+, **Java 17**.
-- The debug app points at the prod backend; no local server setup.
+- Kotlin 2.1 (Compose compiler plugin), AGP 8.7, Gradle 8.11, compileSdk/targetSdk 35,
+  minSdk 26, JDK 17 locally (CI uses 21). Hilt and Room use **KSP**.
+- Always run Gradle through `flock` (shared machine, one build at a time).
+- **Base URL** is `BuildConfig.BASE_URL`. Release is always prod. Debug reads the Gradle
+  property `orchestrator.baseUrl` (`-Porchestrator.baseUrl=http://10.0.2.2:8000/` or a line in
+  `local.properties`), default prod. Debug builds allow cleartext only to `10.0.2.2`,
+  `127.0.0.1`, `localhost` (`app/src/debug/res/xml/network_security_config.xml`).
+- Debug and release share the application id `com.orchestrator.app` on purpose.
+- Local dev loop (backend with fake Google, emulator, Maestro): `scripts/dev/`, see `docs/dev-env.md`.
+  `scripts/dev/install-debug.sh` builds against the local backend and installs.
 
-## Project Structure
+## Project structure
 
 ```
 app/src/main/kotlin/com/orchestrator/app/
-├── ui/
-│   ├── login/        LoginScreen + LoginViewModel
-│   ├── tasks/        TaskListScreen, TaskEditSheet + ViewModels
-│   ├── finance/      FinanceDashboardScreen, TransactionsScreen + ViewModels
-│   ├── settings/     SettingsScreen + SettingsViewModel
-│   └── theme/        Material3 dynamic color theme
-├── nav/              AppNavGraph (single-activity Compose Nav)
+├── MainActivity.kt        splash, edge-to-edge, deep links (singleTop + onNewIntent)
+├── OrchestratorApp.kt     Hilt app, WorkManager config, telemetry start
+├── nav/                   Routes.kt (type-safe routes + DeepLinks), AppNavGraph, MainShell (2 tabs), MainViewModel
 ├── data/
-│   ├── api/          ApiService (Retrofit), AuthInterceptor
-│   ├── db/           Telemetry database
-│   ├── device/       Battery, location, and step providers
-│   ├── model/        Wire DTOs (Task.kt also holds Login/TaskCreate/TaskUpdate)
-│   ├── repository/   Auth, Category, Finance, Task, Telemetry repositories + StepUploader
-│   └── store/        TokenStore (EncryptedSharedPreferences), StepPrefs, TelemetryPrefs
-├── di/               Hilt AppModule (Retrofit/OkHttp wiring, BASE_URL)
-├── notification/     TaskAlarmReceiver + NotificationScheduler (AlarmManager)
-├── service/          LocationTrackingService
-├── util/             Location permission and telemetry time helpers
-└── worker/           TelemetryScheduler + TelemetryWorker
+│   ├── api/               ApiService, AuthInterceptor (JWT, 401 -> logout, 409 reauth), SessionEvents, ApiResult (ApiError, apiCall)
+│   ├── db/                AppDatabase (app.db: tasks, categories, calendars, events, suggestions, outbox, id_map) + DAOs;
+│   │                      TelemetryDatabase (telemetry.db, separate)
+│   ├── model/             *Dtos.kt (wire), Models.kt (domain: Task, CalendarEvent, ...), Mappers.kt
+│   ├── repository/        Task, Category, Calendar, Suggestion, Account, Auth (+ telemetry files)
+│   ├── sync/              TaskOutbox (FIFO write queue), TaskSyncLogic (merge/patch rules), OutboxScheduler
+│   │                      (+ OutboxFlushWorker), SyncManager.syncAll()
+│   ├── store/             TokenStore (encrypted JWT), AppPrefs (DataStore: notification prefs, username, last sync),
+│   │                      TelemetryPrefs, StepPrefs
+│   └── device/            telemetry providers
+├── di/                    AppModule (Retrofit/OkHttp/Gson/Clock/@ApplicationScope), DbModule, PrefsModule
+├── ui/
+│   ├── theme/             Theme (dynamic color + fallback), Color, Type, Shape, Spacing, Motion
+│   ├── components/        AppTopBar, SwipeableRow, UndoSnackbar, EmptyState, Skeleton, DateTimeChips,
+│   │                      DateLabels, AppBottomSheet, ColorDot, SectionHeader, Haptics
+│   ├── login/             LoginScreen + VM
+│   ├── settings/          SettingsScreen + VM (account, Google accounts, calendars, notifications, telemetry, version)
+│   ├── calendar/          CalendarScreen, EventDetailScreen
+│   ├── todos/             TodosScreen, TodoDetailScreen
+│   └── suggestions/       SuggestionScreen
+├── notification/          TaskAlarmReceiver + NotificationScheduler (AlarmManager)
+├── service/               LocationTrackingService, TelemetryBootReceiver
+├── util/                  DateTimes (wire date/time parsing), location + telemetry helpers
+└── worker/                Telemetry scheduling and upload
 ```
 
-## Key Tech
+## Data flow
 
-| Concern | Library |
-|---------|---------|
-| UI | Jetpack Compose + Material3 |
-| Navigation | Navigation-Compose |
-| DI | Hilt |
-| Networking | Retrofit 2 + OkHttp (`AuthInterceptor` adds JWT bearer) |
-| Auth storage | EncryptedSharedPreferences (`TokenStore`) |
-| Notifications | AlarmManager — **no FCM** |
+- Screens read Room through repository `Flow`s; nothing waits on the network to render.
+- **Tasks are offline-first.** `TaskRepository` writes go to Room at once (ids `local-<uuid>`
+  for new tasks), then into the `outbox` table. `TaskOutbox.flush()` sends ops FIFO; a created
+  task's local id is mapped to the server id (`id_map`) and later ops follow it. Offline/5xx
+  -> retried by `OutboxFlushWorker` (network constraint, backoff). 4xx -> op dropped, message on
+  `TaskRepository.writeErrors`. Deletes wait `DEFAULT_UNDO_WINDOW_MS` so `undoDelete` works.
+- `TaskRepository.refresh()` merges the server list but keeps rows with unsent edits.
+- Calendars/events/categories/suggestions are cached; their writes go online and update the cache.
+- `SyncManager.syncAll()` = flush outbox + refresh everything (pull-to-refresh, app start,
+  periodic SyncWorker).
+- 401 anywhere clears the token and fires `SessionEvents.loggedOut` (nav goes to Login).
+  409 `google_reauth_required` adds the account to `SessionEvents.googleReauthRequired`.
+- Gson drops nulls: to null a task field use `TaskChanges.clearX` (sent as `TaskUpdate.clear`).
 
-## API Contract (must stay in sync with backend)
+## API contract (must stay in sync with backend)
 
-`data/api/ApiService.kt` mirrors backend routes in `../orchestrator/backend/app/routers/`:
+`data/api/ApiService.kt` mirrors routes in `../orchestrator/backend/app/routers/`:
 
-| ApiService | Backend router |
-|-----------|----------------|
-| `POST auth/login` | `auth.py` |
-| `api/tasks` (GET/POST), `api/tasks/{id}` (PATCH/DELETE), `api/tasks/reorder` (POST), `api/tasks/{id}/move` (POST) | `tasks.py` |
-| `api/task-categories` (GET/POST), `api/task-categories/{id}` (PATCH/DELETE) | `task_categories.py` |
-| `api/accounts`, `api/accounts/net-worth`, `api/transactions*`, `api/budgets*`, `api/rules*` (finance dashboard) | `accounts.py`, `transactions.py`, `budgets.py`, `rules.py` |
-| `api/plaid/sync` (POST), `api/plaid/sync-status` (GET) | `plaid.py` |
-| `api/device-telemetry`, `api/device-telemetry/batch` (POST) | `device_telemetry.py` |
-| `api/steps` (POST) | `steps.py` |
+| ApiService | Notes |
+|-----------|-------|
+| `POST auth/login` | JWT |
+| `api/tasks` GET (`include_done`, `updated_since`) / POST; `api/tasks/{id}` PATCH (`clear` list) / DELETE; `api/tasks/reorder` POST; `api/tasks/{id}/move` POST | `due_time` "HH:MM", `completed_at` |
+| `api/task-categories` GET/POST, `api/task-categories/{id}` PATCH/DELETE | |
+| `api/google/accounts` GET | read-only in the app |
+| `api/calendar/calendars` GET (`refresh`), `api/calendar/calendars/{id}` PATCH | visible, color |
+| `api/calendar/events` GET (`start`,`end`, max 120 days) / POST; `api/calendar/events/{calendarId}/{eventId}` PATCH/DELETE | `{events, errors}` |
+| `api/calendar/freebusy` GET | |
+| `api/suggestions` GET; `api/suggestions/{id}/delivered|accept|dismiss|snooze` POST | |
+| `api/device-telemetry/batch`, `api/steps`, `api/device-tokens` | telemetry (`TelemetryApi` in TelemetryRepository) |
 
-- `api/tasks/{id}/move` nests a task under a parent (`parent_id`) or promotes it to top-level (`to_top_level=true`). It exists because Gson omits null fields, so `PATCH` cannot clear `parent_id`.
-- `api/plaid/sync-status` returns the backend-persisted last-successful-sync timestamp (shared across web + Android) and a `last_sync_error` flag.
+- `api/tasks/{id}/move` nests a task (`parent_id`) or promotes it (`to_top_level=true`).
+- Wire DTOs are in `data/model/*Dtos.kt`; change them when backend schemas change.
 
-The files in `data/model/` are the wire DTOs — if backend request/response schemas change, update these to match.
+## Deep links
+
+`orchestrator://todo/{id}`, `orchestrator://event/{calendarId}/{eventId}`,
+`orchestrator://suggestion/{id}`. Build them with `nav/DeepLinks` (`DeepLinks.intent(context, DeepLinks.todo(id))`).
 
 ## Releasing
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+git tag v3.0.0 && git push origin v3.0.0
 ```
 
-GitHub Actions builds a **signed** release APK and publishes a GitHub Release; Obtainium on-device picks it up.
-Signing needs repo secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` (one-time setup — see `README.md`).
-Keep the keystore (`~/orchestrator-android.jks`) safe; losing it blocks same-app-ID updates.
+GitHub Actions (`.github/workflows/release.yml`, JDK 21) builds a **signed** release APK and
+publishes a GitHub Release; Obtainium on the phone picks it up. Signing needs repo secrets
+`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` (see `README.md`). Keep the
+keystore (`~/orchestrator-android.jks`) safe; losing it blocks same-app-id updates. Bump
+`versionCode`/`versionName` in `app/build.gradle.kts` before tagging.

@@ -9,4 +9,13 @@ interface StepPrefs {
     var stepAccumulated: Int
     var stepLastSensor: Int
     var stepLastUploadHour: String
+
+    /** Settings.Global.BOOT_COUNT at the last sensor reading, or -1 when unknown. */
+    var stepBootCount: Int
+
+    /**
+     * Day totals waiting to be uploaded, encoded as `yyyy-MM-dd=steps` pairs joined by `,`.
+     * Owned by [com.orchestrator.app.data.repository.StepUploadQueue].
+     */
+    var stepPendingUploads: String
 }

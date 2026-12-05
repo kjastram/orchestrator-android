@@ -8,7 +8,6 @@ import androidx.work.Configuration
 import com.orchestrator.app.data.store.TelemetryPrefs
 import com.orchestrator.app.notification.TaskAlarmReceiver
 import com.orchestrator.app.service.LocationTrackingService
-import com.orchestrator.app.util.hasBackgroundLocationPermission
 import com.orchestrator.app.worker.TelemetryScheduler
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -32,11 +31,10 @@ class OrchestratorApp : Application(), Configuration.Provider {
         TaskAlarmReceiver.createNotificationChannel(this)
         createLocationChannel()
 
-        // Re-enqueue on start only if opted in AND perms still present. The worker
-        // self-cancels otherwise, but this keeps a stale flag from silently no-op'ing.
+        // Re-enqueue telemetry whenever opted in; the worker handles missing permissions.
         // NOTE: the location FGS is NOT started here — a location FGS needs a visible
         // context, so it's started from MainActivity.onStart (reboot recovery).
-        if (telemetryPrefs.isEnabled() && hasBackgroundLocationPermission(this)) {
+        if (telemetryPrefs.isEnabled()) {
             TelemetryScheduler.enqueue(this)
         }
     }
