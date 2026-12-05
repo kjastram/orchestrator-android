@@ -137,8 +137,10 @@ class EventEditorState(
     fun toDraft(zone: ZoneId): EventDraft = EventDraft(
         calendarId = calendarId!!,
         title = title.trim(),
-        description = description.trim().ifBlank { null },
-        location = location.trim().ifBlank { null },
+        // Gson drops nulls, so a PATCH with null leaves the field as is: send "" to clear it
+        // (the backend treats "" as clear). New events just omit it.
+        description = description.trim().ifBlank { if (editing != null) "" else null },
+        location = location.trim().ifBlank { if (editing != null) "" else null },
         allDay = allDay,
         start = if (allDay) null else start.atZone(zone).toInstant(),
         end = if (allDay) null else end.atZone(zone).toInstant(),
