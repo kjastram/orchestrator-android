@@ -69,9 +69,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -93,8 +91,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -126,6 +122,7 @@ import com.orchestrator.app.ui.components.TopBarStyle
 import com.orchestrator.app.ui.components.rememberHaptics
 import com.orchestrator.app.ui.components.showMessage
 import com.orchestrator.app.ui.components.showUndo
+import com.orchestrator.app.ui.suggestions.OpenSuggestionBanner
 import com.orchestrator.app.ui.theme.AppTheme
 import com.orchestrator.app.ui.theme.Motion
 import kotlinx.coroutines.launch
@@ -139,6 +136,7 @@ private const val COMPLETED_LIMIT = 50
 fun TodosScreen(
     onOpenSettings: () -> Unit,
     onOpenTodo: (String) -> Unit,
+    onOpenSuggestion: (String) -> Unit = {},
     viewModel: TodosViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -151,7 +149,6 @@ fun TodosScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var adding by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { viewModel.writeErrors.collect { snackbar.showMessage(it) } }
     BackHandler(enabled = adding) { adding = false }
 
     val categoriesById = remember(state.categories) { state.categories.associateBy { it.id } }
@@ -207,16 +204,11 @@ fun TodosScreen(
         }
     }
 
-    // Lazy items save their swipe state by key; a restored row must not come back "swiped
-    // away" (it would fire delete again), so bump a generation that resets it.
-    val swipeGen = remember { mutableStateMapOf<String, Int>() }
-
     fun deleteWithUndo(task: Task) {
         viewModel.delete(task.id)
         scope.launch {
             snackbar.showUndo("Deleted “${task.title.take(40)}”", onUndo = {
-                if (viewModel.undoDelete(task.id)) swipeGen[task.id] = (swipeGen[task.id] ?: 0) + 1
-                else snackbar.showMessage("Too late to undo")
+                if (!viewModel.undoDelete(task.id)) snackbar.showMessage("Too late to undo")
             })
         }
     }
@@ -224,9 +216,7 @@ fun TodosScreen(
     val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex < 2 } }
 
     Scaffold(
-        modifier = Modifier
-            .semantics { testTagsAsResourceId = true }
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AppTopBar(
                 title = "Todos",
@@ -269,190 +259,188 @@ fun TodosScreen(
             }
         }
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = state.refreshing,
-            onRefresh = viewModel::refresh,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            if (state.loading) {
-                Column {
-                    ControlsRow(state.mode, null, onMode = {})
-                    SkeletonList(count = 8)
-                }
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("todos_list")
-                ) {
-                    item(key = "controls", contentType = "controls") {
-                        ControlsRow(
-                            mode = state.mode,
-                            summary = summaryText(state.grouped),
-                            onMode = { haptics.tick(); viewModel.setMode(it) }
-                        )
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            OpenSuggestionBanner(onOpenSuggestion = onOpenSuggestion)
+            PullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (state.loading) {
+                    Column {
+                        ControlsRow(state.mode, null, onMode = {})
+                        SkeletonList(count = 8)
                     }
-                    if (sections.isEmpty()) {
-                        item(key = "empty", contentType = "empty") {
-                            EmptyState(
-                                icon = Icons.Outlined.TaskAlt,
-                                title = "All clear",
-                                message = if (state.grouped.completed.isEmpty()) "Nothing to do yet. Tap New todo to add one."
-                                else "Everything is done. Enjoy the quiet.",
-                                modifier = Modifier.animateItem()
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("todos_list")
+                    ) {
+                        item(key = "controls", contentType = "controls") {
+                            ControlsRow(
+                                mode = state.mode,
+                                summary = summaryText(state.grouped),
+                                onMode = { haptics.tick(); viewModel.setMode(it) }
                             )
                         }
-                    }
-                    sections.forEach { section ->
-                        item(key = "h:${section.key}", contentType = "header") {
-                            TodoSectionHeader(
-                                section = section,
-                                modifier = Modifier.animateItem(placementSpec = Motion.itemPlacement)
-                            )
+                        if (sections.isEmpty()) {
+                            item(key = "empty", contentType = "empty") {
+                                EmptyState(
+                                    icon = Icons.Outlined.TaskAlt,
+                                    title = "All clear",
+                                    message = if (state.grouped.completed.isEmpty()) "Nothing to do yet. Tap New todo to add one."
+                                    else "Everything is done. Enjoy the quiet.",
+                                    modifier = Modifier.animateItem()
+                                )
+                            }
                         }
-                        val sectionIds = section.tasks.map { it.id }
-                        section.tasks.forEachIndexed { index, task ->
-                            val key = "t:${task.id}"
-                            item(key = key, contentType = "task") {
-                                val dragging = dragDrop.isDragging(key)
-                                // The gesture block outlives recompositions: read the latest values.
-                                val latestIds by rememberUpdatedState(sectionIds)
-                                val latestTask by rememberUpdatedState(task)
-                                val canDrag = section.reorderable && !task.isDone
-                                val above = section.tasks.getOrNull(index - 1)
-                                val nestTarget = if (dragging && nestArmed && task.subtasks.isEmpty() && above != null) above else null
-                                TaskListItem(
-                                    task = task,
-                                    swipeGen = swipeGen[task.id] ?: 0,
+                        sections.forEach { section ->
+                            item(key = "h:${section.key}", contentType = "header") {
+                                TodoSectionHeader(
                                     section = section,
-                                    category = task.categoryId?.let(categoriesById::get),
-                                    showCategory = !section.isCategory,
-                                    today = state.today,
-                                    is24 = is24,
-                                    expanded = task.id in state.expanded,
-                                    dragging = dragging,
-                                    dragOffsetY = if (dragging) dragDrop.draggedOffsetY else 0f,
-                                    dragX = if (dragging) dragDrop.dragX else 0f,
-                                    nestTarget = nestTarget,
-                                    onCheck = { checked ->
-                                        if (checked) completeWithUndo(task) else { haptics.tick(); viewModel.reopen(task.id) }
-                                    },
-                                    onOpen = { onOpenTodo(task.id) },
-                                    onToggleExpand = { haptics.tick(); viewModel.toggleExpanded(task.id) },
-                                    onDelete = { deleteWithUndo(task) },
-                                    dragModifier = if (!canDrag) Modifier else Modifier.pointerInput(task.id, section.key) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = {
-                                                haptics.dragStart()
-                                                dragSectionKey = section.key
-                                                dragOrder = section.key to latestIds
-                                                dragOrigin = latestIds
-                                                dragDrop.start(key)
-                                            },
-                                            onDrag = { change, amount ->
-                                                change.consume()
-                                                dragDrop.drag(amount)
-                                            },
-                                            onDragEnd = {
-                                                val nest = nestArmed
-                                                dragDrop.end()
-                                                val order = dragOrder?.second
-                                                if (order == null) return@detectDragGesturesAfterLongPress
-                                                val pos = order.indexOf(task.id)
-                                                val parentId = order.getOrNull(pos - 1)
-                                                if (nest && parentId != null && latestTask.subtasks.isEmpty()) {
-                                                    haptics.confirm()
-                                                    dragOrder = null
-                                                    viewModel.nest(task.id, parentId)
-                                                } else if (order != dragOrigin) {
-                                                    viewModel.reorder(order, section.categoryId)
-                                                } else {
-                                                    dragOrder = null
-                                                }
-                                            },
-                                            onDragCancel = {
-                                                dragDrop.end()
-                                                dragOrder = null
-                                            }
-                                        )
-                                    },
-                                    modifier = if (dragging) Modifier.zIndex(1f)
-                                    else Modifier.animateItem(placementSpec = Motion.itemPlacement)
+                                    modifier = Modifier.animateItem(placementSpec = Motion.itemPlacement)
                                 )
                             }
-                            if (task.id in state.expanded && task.subtasks.isNotEmpty() && !dragDrop.isDragging(key)) {
-                                subtaskItems(
-                                    parent = task,
-                                    swipeGen = { swipeGen[it] ?: 0 },
-                                    onOpenTodo = onOpenTodo,
-                                    onToggle = { sub, done ->
-                                        if (done) haptics.confirm() else haptics.tick()
-                                        viewModel.setSubtaskDone(sub.id, done)
-                                    },
-                                    onDelete = { deleteWithUndo(it) },
-                                    onPromote = { sub ->
-                                        haptics.confirm()
-                                        viewModel.promote(sub.id)
-                                        scope.launch { snackbar.showMessage("Moved “${sub.title.take(40)}” to top level") }
-                                    },
-                                    onAdd = { title -> viewModel.addSubtask(task.id, title) }
-                                )
-                            }
-                        }
-                    }
-                    if (state.grouped.completed.isNotEmpty()) {
-                        item(key = "h:completed", contentType = "header") {
-                            CompletedHeader(
-                                count = state.grouped.completed.size,
-                                expanded = state.completedExpanded,
-                                onToggle = { haptics.tick(); viewModel.toggleCompletedSection() },
-                                modifier = Modifier.animateItem(placementSpec = Motion.itemPlacement)
-                            )
-                        }
-                        if (state.completedExpanded) {
-                            val shown = state.grouped.completed.take(COMPLETED_LIMIT)
-                            shown.forEach { task ->
-                                item(key = "t:${task.id}", contentType = "task") {
+                            val sectionIds = section.tasks.map { it.id }
+                            section.tasks.forEachIndexed { index, task ->
+                                val key = "t:${task.id}"
+                                item(key = key, contentType = "task") {
+                                    val dragging = dragDrop.isDragging(key)
+                                    // The gesture block outlives recompositions: read the latest values.
+                                    val latestIds by rememberUpdatedState(sectionIds)
+                                    val latestTask by rememberUpdatedState(task)
+                                    val canDrag = section.reorderable && !task.isDone
+                                    val above = section.tasks.getOrNull(index - 1)
+                                    val nestTarget = if (dragging && nestArmed && task.subtasks.isEmpty() && above != null) above else null
                                     TaskListItem(
                                         task = task,
-                                        swipeGen = swipeGen[task.id] ?: 0,
-                                        section = null,
+                                        section = section,
                                         category = task.categoryId?.let(categoriesById::get),
-                                        showCategory = true,
+                                        showCategory = !section.isCategory,
                                         today = state.today,
                                         is24 = is24,
-                                        expanded = false,
-                                        dragging = false,
-                                        dragOffsetY = 0f,
-                                        dragX = 0f,
-                                        nestTarget = null,
+                                        expanded = task.id in state.expanded,
+                                        dragging = dragging,
+                                        dragOffsetY = if (dragging) dragDrop.draggedOffsetY else 0f,
+                                        dragX = if (dragging) dragDrop.dragX else 0f,
+                                        nestTarget = nestTarget,
                                         onCheck = { checked ->
-                                            if (!checked) { haptics.tick(); viewModel.reopen(task.id) }
+                                            if (checked) completeWithUndo(task) else { haptics.tick(); viewModel.reopen(task.id) }
                                         },
                                         onOpen = { onOpenTodo(task.id) },
-                                        onToggleExpand = {},
+                                        onToggleExpand = { haptics.tick(); viewModel.toggleExpanded(task.id) },
                                         onDelete = { deleteWithUndo(task) },
-                                        dragModifier = Modifier,
-                                        modifier = Modifier.animateItem(placementSpec = Motion.itemPlacement)
+                                        dragModifier = if (!canDrag) Modifier else Modifier.pointerInput(task.id, section.key) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = {
+                                                    haptics.dragStart()
+                                                    dragSectionKey = section.key
+                                                    dragOrder = section.key to latestIds
+                                                    dragOrigin = latestIds
+                                                    dragDrop.start(key)
+                                                },
+                                                onDrag = { change, amount ->
+                                                    change.consume()
+                                                    dragDrop.drag(amount)
+                                                },
+                                                onDragEnd = {
+                                                    val nest = nestArmed
+                                                    dragDrop.end()
+                                                    val order = dragOrder?.second
+                                                    if (order == null) return@detectDragGesturesAfterLongPress
+                                                    val pos = order.indexOf(task.id)
+                                                    val parentId = order.getOrNull(pos - 1)
+                                                    if (nest && parentId != null && latestTask.subtasks.isEmpty()) {
+                                                        haptics.confirm()
+                                                        dragOrder = null
+                                                        viewModel.nest(task.id, parentId)
+                                                    } else if (order != dragOrigin) {
+                                                        viewModel.reorder(order, section.categoryId)
+                                                    } else {
+                                                        dragOrder = null
+                                                    }
+                                                },
+                                                onDragCancel = {
+                                                    dragDrop.end()
+                                                    dragOrder = null
+                                                }
+                                            )
+                                        },
+                                        modifier = if (dragging) Modifier.zIndex(1f)
+                                        else Modifier.animateItem(placementSpec = Motion.itemPlacement)
                                     )
                                 }
-                            }
-                            if (state.grouped.completed.size > COMPLETED_LIMIT) {
-                                item(key = "completed_more", contentType = "note") {
-                                    Text(
-                                        "Showing the ${COMPLETED_LIMIT} most recent",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                                if (task.id in state.expanded && task.subtasks.isNotEmpty() && !dragDrop.isDragging(key)) {
+                                    subtaskItems(
+                                        parent = task,
+                                        onOpenTodo = onOpenTodo,
+                                        onToggle = { sub, done ->
+                                            if (done) haptics.confirm() else haptics.tick()
+                                            viewModel.setSubtaskDone(sub.id, done)
+                                        },
+                                        onDelete = { deleteWithUndo(it) },
+                                        onPromote = { sub ->
+                                            haptics.confirm()
+                                            viewModel.promote(sub.id)
+                                            scope.launch { snackbar.showMessage("Moved “${sub.title.take(40)}” to top level") }
+                                        },
+                                        onAdd = { title -> viewModel.addSubtask(task.id, title) }
                                     )
                                 }
                             }
                         }
+                        if (state.grouped.completed.isNotEmpty()) {
+                            item(key = "h:completed", contentType = "header") {
+                                CompletedHeader(
+                                    count = state.grouped.completed.size,
+                                    expanded = state.completedExpanded,
+                                    onToggle = { haptics.tick(); viewModel.toggleCompletedSection() },
+                                    modifier = Modifier.animateItem(placementSpec = Motion.itemPlacement)
+                                )
+                            }
+                            if (state.completedExpanded) {
+                                val shown = state.grouped.completed.take(COMPLETED_LIMIT)
+                                shown.forEach { task ->
+                                    item(key = "t:${task.id}", contentType = "task") {
+                                        TaskListItem(
+                                            task = task,
+                                                section = null,
+                                            category = task.categoryId?.let(categoriesById::get),
+                                            showCategory = true,
+                                            today = state.today,
+                                            is24 = is24,
+                                            expanded = false,
+                                            dragging = false,
+                                            dragOffsetY = 0f,
+                                            dragX = 0f,
+                                            nestTarget = null,
+                                            onCheck = { checked ->
+                                                if (!checked) { haptics.tick(); viewModel.reopen(task.id) }
+                                            },
+                                            onOpen = { onOpenTodo(task.id) },
+                                            onToggleExpand = {},
+                                            onDelete = { deleteWithUndo(task) },
+                                            dragModifier = Modifier,
+                                            modifier = Modifier.animateItem(placementSpec = Motion.itemPlacement)
+                                        )
+                                    }
+                                }
+                                if (state.grouped.completed.size > COMPLETED_LIMIT) {
+                                    item(key = "completed_more", contentType = "note") {
+                                        Text(
+                                            "Showing the ${COMPLETED_LIMIT} most recent",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        item(key = "bottom_space", contentType = "space") { Spacer(Modifier.height(96.dp)) }
                     }
-                    item(key = "bottom_space", contentType = "space") { Spacer(Modifier.height(96.dp)) }
                 }
             }
         }
@@ -583,7 +571,6 @@ internal fun dueText(task: Task, bucket: DueBucket?, today: LocalDate, is24: Boo
 @Composable
 private fun TaskListItem(
     task: Task,
-    swipeGen: Int,
     section: TodoSection?,
     category: TaskCategory?,
     showCategory: Boolean,
@@ -612,78 +599,76 @@ private fun TaskListItem(
     val overdue = TodoGrouping.isOverdue(task, today)
     val tint = if (category != null) CategoryColors.of(category.id) else MaterialTheme.colorScheme.primary
 
-    key(swipeGen) {
-        SwipeableRow(
-            modifier = modifier
-                .graphicsLayer {
-                    translationY = dragOffsetY
-                    translationX = (dragX.coerceIn(-8f, with(density) { 40.dp.toPx() })) * 0.35f
-                    scaleX = 1f + 0.02f * lift
-                    scaleY = 1f + 0.02f * lift
-                }
-                .then(
-                    if (lift > 0f) Modifier.shadow((8 * lift).dp, MaterialTheme.shapes.medium, clip = false) else Modifier
+    SwipeableRow(
+        modifier = modifier
+            .graphicsLayer {
+                translationY = dragOffsetY
+                translationX = (dragX.coerceIn(-8f, with(density) { 40.dp.toPx() })) * 0.35f
+                scaleX = 1f + 0.02f * lift
+                scaleY = 1f + 0.02f * lift
+            }
+            .then(
+                if (lift > 0f) Modifier.shadow((8 * lift).dp, MaterialTheme.shapes.medium, clip = false) else Modifier
+            )
+            .then(dragModifier)
+            .testTag("todo_row"),
+        enabled = !dragging,
+        startAction = if (done) SwipeAction(Icons.Outlined.Replay, "Reopen", AppTheme.colors.swipeSnooze) { onCheck(false) }
+        else SwipeAction(Icons.Filled.Check, "Done", AppTheme.colors.swipeComplete) { onCheck(true) },
+        endAction = SwipeAction(Icons.Outlined.Delete, "Delete", AppTheme.colors.swipeDelete, dismiss = true) { onDelete() }
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    if (lift > 0f) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = lift)
+                    else Color.Transparent,
+                    MaterialTheme.shapes.medium
                 )
-                .then(dragModifier)
-                .testTag("todo_row"),
-            enabled = !dragging,
-            startAction = if (done) SwipeAction(Icons.Outlined.Replay, "Reopen", AppTheme.colors.swipeSnooze) { onCheck(false) }
-            else SwipeAction(Icons.Filled.Check, "Done", AppTheme.colors.swipeComplete) { onCheck(true) },
-            endAction = SwipeAction(Icons.Outlined.Delete, "Delete", AppTheme.colors.swipeDelete, dismiss = true) { onDelete() }
+                .clickable(onClick = onOpen)
+                .padding(start = 4.dp + indent, end = 8.dp)
+                .heightIn(min = 56.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
+            TodoCheckbox(
+                checked = done,
+                onCheckedChange = onCheck,
+                tint = if (overdue) AppTheme.colors.overdue else tint,
+                label = "Complete ${task.title}"
+            )
+            Column(
                 Modifier
-                    .fillMaxWidth()
-                    .background(
-                        if (lift > 0f) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = lift)
-                        else Color.Transparent,
-                        MaterialTheme.shapes.medium
-                    )
-                    .clickable(onClick = onOpen)
-                    .padding(start = 4.dp + indent, end = 8.dp)
-                    .heightIn(min = 56.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .weight(1f)
+                    .padding(top = 10.dp, bottom = 10.dp, end = 4.dp)
             ) {
-                TodoCheckbox(
-                    checked = done,
-                    onCheckedChange = onCheck,
-                    tint = if (overdue) AppTheme.colors.overdue else tint,
-                    label = "Complete ${task.title}"
-                )
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(top = 10.dp, bottom = 10.dp, end = 4.dp)
-                ) {
-                    if (nestTarget != null) {
-                        Text(
-                            "Subtask of “${nestTarget.title}”",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                if (nestTarget != null) {
                     Text(
-                        task.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = titleColor,
-                        textDecoration = if (done) TextDecoration.LineThrough else null,
-                        maxLines = 3,
+                        "Subtask of “${nestTarget.title}”",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    TaskMeta(task, section?.bucket, category, showCategory, today, is24, overdue, onToggleExpand, expanded)
                 }
-                if (task.subtasks.isNotEmpty()) {
-                    val rot by animateFloatAsState(if (expanded) 180f else 0f, Motion.standard(Motion.SHORT_4), label = "exp")
-                    IconButton(onClick = onToggleExpand) {
-                        Icon(
-                            Icons.Filled.ExpandMore,
-                            contentDescription = if (expanded) "Hide subtasks" else "Show subtasks",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.rotate(rot)
-                        )
-                    }
+                Text(
+                    task.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = titleColor,
+                    textDecoration = if (done) TextDecoration.LineThrough else null,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                TaskMeta(task, section?.bucket, category, showCategory, today, is24, overdue, onToggleExpand, expanded)
+            }
+            if (task.subtasks.isNotEmpty()) {
+                val rot by animateFloatAsState(if (expanded) 180f else 0f, Motion.standard(Motion.SHORT_4), label = "exp")
+                IconButton(onClick = onToggleExpand) {
+                    Icon(
+                        Icons.Filled.ExpandMore,
+                        contentDescription = if (expanded) "Hide subtasks" else "Show subtasks",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.rotate(rot)
+                    )
                 }
             }
         }
@@ -770,7 +755,6 @@ private fun MetaItem(
 
 private fun LazyListScope.subtaskItems(
     parent: Task,
-    swipeGen: (String) -> Int,
     onOpenTodo: (String) -> Unit,
     onToggle: (Task, Boolean) -> Unit,
     onDelete: (Task) -> Unit,
@@ -779,16 +763,14 @@ private fun LazyListScope.subtaskItems(
 ) {
     parent.subtasks.forEach { sub ->
         item(key = "s:${sub.id}", contentType = "subtask") {
-            key(swipeGen(sub.id)) {
-                SubtaskRow(
-                    sub = sub,
-                    onOpen = { onOpenTodo(sub.id) },
-                    onToggle = { onToggle(sub, it) },
-                    onDelete = { onDelete(sub) },
-                    onPromote = { onPromote(sub) },
-                    modifier = Modifier.animateItem(placementSpec = Motion.itemPlacement)
-                )
-            }
+            SubtaskRow(
+                sub = sub,
+                onOpen = { onOpenTodo(sub.id) },
+                onToggle = { onToggle(sub, it) },
+                onDelete = { onDelete(sub) },
+                onPromote = { onPromote(sub) },
+                modifier = Modifier.animateItem(placementSpec = Motion.itemPlacement)
+            )
         }
     }
     item(key = "add:${parent.id}", contentType = "subtask_add") {

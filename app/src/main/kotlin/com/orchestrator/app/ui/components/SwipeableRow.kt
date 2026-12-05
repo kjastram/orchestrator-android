@@ -16,17 +16,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.orchestrator.app.ui.theme.Motion
 
@@ -48,7 +50,8 @@ data class SwipeAction(
 /**
  * Row with swipe actions. [startAction] is revealed by swiping right (start to end),
  * [endAction] by swiping left. Haptic tick when the threshold is crossed, confirm/reject
- * haptic when the action fires. Key the row by item id in lazy lists.
+ * haptic when the action fires. Key the row by item id in lazy lists. Swipe state is not
+ * saved, so a row that leaves the list and comes back (e.g. delete + Undo) starts Settled.
  */
 @Composable
 fun SwipeableRow(
@@ -62,9 +65,17 @@ fun SwipeableRow(
     val haptics = rememberHaptics()
     val currentStart by rememberUpdatedState(startAction)
     val currentEnd by rememberUpdatedState(endAction)
-    val state = rememberSwipeToDismissBoxState(
-        positionalThreshold = { total -> total * thresholdFraction }
-    )
+    // Plain remember, not rememberSwipeToDismissBoxState: that one is saveable, and lazy lists
+    // keep saved state per key, so a row restored by Undo would come back dismissed and fire
+    // its delete again. A fresh state per composition always starts Settled.
+    val density = LocalDensity.current
+    val state = remember(density) {
+        SwipeToDismissBoxState(
+            initialValue = SwipeToDismissBoxValue.Settled,
+            density = density,
+            positionalThreshold = { total -> total * thresholdFraction }
+        )
+    }
 
     // Threshold crossing feedback.
     LaunchedEffect(state.targetValue) {
