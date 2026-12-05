@@ -398,13 +398,21 @@ private fun AllDayArea(
 
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         Box(Modifier.width(GUTTER).height(ALLDAY_ROW), contentAlignment = Alignment.Center) {
-            Text("all-day", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            CappedFontScale {
+                Text(
+                    "all-day",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
         val rowPx = with(LocalDensity.current) { ALLDAY_ROW.roundToPx() }
         val gap = with(LocalDensity.current) { 2.dp.roundToPx() }
         Layout(
             content = {
-                shown.forEach { e -> Box { e.content() } }
+                shown.forEach { e -> Box { if (compact) CappedFontScale { e.content() } else e.content() } }
                 hiddenPerCol.forEachIndexed { col, n ->
                     if (n > 0) {
                         Text(
@@ -506,7 +514,7 @@ internal fun contentOn(bg: Color): Color {
 
 @Composable
 private fun HourGutter(fmt: CalFormat, hourHeight: Dp) {
-    Box(Modifier.width(GUTTER).height(hourHeight * 24)) {
+    Box(Modifier.width(GUTTER).height(hourHeight * 24)) { CappedFontScale {
         for (h in 1 until 24) {
             Text(
                 fmt.hour(h),
@@ -519,7 +527,17 @@ private fun HourGutter(fmt: CalFormat, hourHeight: Dp) {
                     .padding(top = hourHeight * h - 8.dp)
             )
         }
-    }
+    } }
+}
+
+/** Dense grid labels (gutter, all-day) scale with the font setting only up to 1.15x. */
+@Composable
+private fun CappedFontScale(content: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalDensity provides androidx.compose.ui.unit.Density(d.density, minOf(d.fontScale, 1.15f)),
+        content = content
+    )
 }
 
 @Composable

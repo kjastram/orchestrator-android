@@ -110,9 +110,9 @@ object DayMapper {
         return days.associateWith { date ->
             DayItems(
                 date = date,
-                allDay = allDay[date].orEmpty().sortedWith(compareBy<CalendarEvent>({ it.dateSpan(zone).first }, { -spanDays(it, zone) }, { it.title })),
-                timed = timed[date].orEmpty().sortedWith(compareBy({ it.start }, { it.end })),
-                todos = tasks[date].orEmpty().sortedWith(
+                allDay = allDay[date].orEmpty().distinctBy { it.calendarId to it.id }.sortedWith(compareBy<CalendarEvent>({ it.dateSpan(zone).first }, { -spanDays(it, zone) }, { it.title })),
+                timed = timed[date].orEmpty().distinctBy { it.calendarId to it.id }.sortedWith(compareBy({ it.start }, { it.end })),
+                todos = tasks[date].orEmpty().distinctBy { it.id }.sortedWith(
                     compareBy<Task>({ it.isDone }, { it.dueTime ?: LocalTime.MAX }, { it.position })
                 )
             )

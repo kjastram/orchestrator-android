@@ -10,7 +10,8 @@ appId: com.orchestrator.app
     id: "today_button"
 - assertVisible:
     id: "month_pager"
-- assertVisible: "Daily standup"
+- assertVisible:
+    id: "day_agenda"
 - tapOn:
     id: "view_menu"
 - tapOn:

@@ -394,7 +394,6 @@ private fun FormRow(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DateTimeLine(
     label: String,
@@ -404,33 +403,43 @@ private fun DateTimeLine(
     onDate: (LocalDate) -> Unit,
     onTime: (LocalTime) -> Unit
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 56.dp, end = AppTheme.spacing.screen, top = AppTheme.spacing.xxs, bottom = AppTheme.spacing.xxs),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    // With large fonts the label goes above the chips so nothing wraps mid-word.
+    val stacked = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.25f
+    val labelText: @Composable () -> Unit = {
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(56.dp)
+            maxLines = 1,
+            modifier = if (stacked) Modifier.padding(bottom = AppTheme.spacing.xxs) else Modifier.width(56.dp)
         )
-        Row(
-            Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            DateChip(
-                date = date, onDateChange = { it?.let(onDate) }, allowClear = false, placeholder = "Date",
-                modifier = Modifier.weight(1f)
+    }
+    val chips: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        DateChip(
+            date = date, onDateChange = { it?.let(onDate) }, allowClear = false, placeholder = "Date",
+            modifier = Modifier.weight(1f)
+        )
+        AnimatedVisibility(visible = showTime, enter = fadeIn(), exit = fadeOut()) {
+            TimeChip(time = time, onTimeChange = { it?.let(onTime) }, allowClear = false)
+        }
+    }
+    val outer = Modifier
+        .fillMaxWidth()
+        .padding(start = 56.dp, end = AppTheme.spacing.screen, top = AppTheme.spacing.xxs, bottom = AppTheme.spacing.xxs)
+    if (stacked) {
+        Column(outer) {
+            labelText()
+            Row(horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm), verticalAlignment = Alignment.CenterVertically, content = chips)
+        }
+    } else {
+        Row(outer, verticalAlignment = Alignment.CenterVertically) {
+            labelText()
+            Row(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(AppTheme.spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                content = chips
             )
-            AnimatedVisibility(visible = showTime, enter = fadeIn(), exit = fadeOut()) {
-                TimeChip(
-                    time = time, onTimeChange = { it?.let(onTime) }, allowClear = false,
-                    modifier = Modifier.widthIn(min = 116.dp)
-                )
-            }
         }
     }
 }

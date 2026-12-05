@@ -115,7 +115,7 @@ fun eventColors(argb: Int, muted: Boolean = false): EventColors {
     val base = Color(argb)
     val surface = MaterialTheme.colorScheme.surface
     val dark = surface.luminance() < 0.5f
-    val fillAlpha = if (dark) 0.34f else 0.20f
+    val fillAlpha = if (dark) 0.28f else 0.20f
     val fill = base.copy(alpha = if (muted) fillAlpha * 0.5f else fillAlpha).compositeOver(surface)
     val content = MaterialTheme.colorScheme.onSurface.copy(alpha = if (muted) 0.6f else 1f)
     return EventColors(fill = fill, accent = if (muted) base.copy(alpha = 0.55f) else base, content = content)
